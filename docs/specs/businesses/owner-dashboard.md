@@ -31,7 +31,16 @@ instead of dropping owners into a calendar, subscription screen, or customer lis
 - Website tools always include edit and published preview for a configured
   website, regardless of subscription. Inquiries retain their existing access.
   CRM tools group customers, notes, appointments, services, and hours/staff.
-  Account/support groups demo subscription and eligible managed-service requests.
+  Account/support identifies the subscription by its actual plan name and groups
+  subscription management and eligible managed-service requests.
+  Messages and Notifications retain existing conversation history on every plan.
+  A prominent Support inquiries section includes Send support inquiry and a
+  conversation-history link. The message icon and support button open a
+  Subject/Message dialog after the first completed checkout; support remains
+  available when an established customer's subscription is canceled, expired,
+  or past due. Pending first checkout shows an explanation and activation link.
+  General inquiries do not grant paid fulfillment. The shared account header
+  shows the owner's unread notification badge.
   No fabricated counts or analytics appear.
 - Tools requiring unavailable entitlements show explanations and a relevant
   subscription action instead of broken links. Existing server authorization
@@ -39,12 +48,19 @@ instead of dropping owners into a calendar, subscription screen, or customer lis
 - The owner workspace header is compact: business identity, current destination,
   and a dashboard link replace the mixed collection of tool buttons. The dashboard
   organizes the destinations. Existing owner themes remain readable on mobile.
+- The workspace header displays the selected business's actual plan name. The
+  account bar contains notifications and sign-out, without a subscription chip;
+  it participates in normal document flow and scrolls out of view with the page.
 - Back to business portal/dashboard links from the website editor, published
   preview, and inquiries open the selected dashboard. The subscription return
   button does the same for all owner plan states. Developers keep their existing
   business-details destination and cannot enter the owner role.
 - The owner home destination helper resolves to this dashboard for all plans.
   Dashboard rendering performs reads only and uses existing business data.
+- Local owners have a Create website action, including in the no-business state.
+  It opens the existing template form using their current account; additional
+  websites stay in the business switcher after later sign-ins. See
+  [owner signup](owner-self-service-signup.md) for creation and checkout behavior.
 - With CRM eligibility, Scheduling also shows the next five non-canceled
   appointments starting today, with customer, service, location, and local date/
   time and a link to their calendar month. Refresh shows new public bookings.
@@ -84,7 +100,8 @@ instead of dropping owners into a calendar, subscription screen, or customer lis
 ## Constraints & decisions
 
 - Reuse the existing owner route, role checks, memberships, and entitlement
-  helpers. No new dependencies, schema changes, analytics, or permissions.
+  helpers. No new dependencies, analytics, or broader business permissions.
+  Conversation persistence follows [subscription lifecycle](subscription-lifecycle.md).
 - The dashboard is an organizing layer for existing tools. Location management
   and booking setup improvements remain separate reviewed work.
 

@@ -32,6 +32,7 @@ import { getUser, listProvisionedBusinesses } from "@project/domain";
 import { redirect } from "next/navigation";
 import { DeveloperNotificationBell } from "../components/developer-notification-bell";
 import { DEMO_PLANS, hasWebsiteAccess } from "../../../packages/domain/src/subscription-access";
+import "./developer-dashboard.css";
 
 // Request-time rendering: the page/API is resolved for this request instead of serving one static response
 // for every user.
@@ -65,7 +66,7 @@ export default async function Home() {
   const initials = (user.name ?? user.email ?? user.username ?? "Developer").slice(0, 2).toUpperCase();
 
   return (
-    <main className="fixed inset-0 overflow-y-auto bg-[#f5f7fb] text-slate-900">
+    <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
       <div className="flex min-h-full">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white px-5 py-6 lg:flex">
           <Link href="/" className="flex items-center gap-3" aria-label="Clientflow home">
@@ -134,20 +135,16 @@ export default async function Home() {
           </header>
 
           <div id="overview" className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
-            <section className="relative overflow-hidden rounded-3xl bg-[#172b4d] px-6 py-8 text-white sm:px-9 sm:py-10">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full border border-white/10" />
-              <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-40 h-56 w-56 rounded-full bg-cyan-300/10 blur-3xl" />
-              <div className="relative max-w-2xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
-                  Your Clientflow workspace
+            <section className="developer-welcome" aria-labelledby="developer-welcome-title">
+                <p className="developer-welcome-label">
+                  Developer workspace
                 </p>
-                <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <h1 id="developer-welcome-title">
                   Welcome back, {(user.name ?? user.email ?? user.username ?? "Developer")}.
                 </h1>
-                <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">
-                  A clear view of the businesses connected to your account, all in one place.
+                <p className="developer-welcome-description">
+                  Manage your clients, websites, and support conversations in one place.
                 </p>
-              </div>
             </section>
 
             <section className="mt-8 grid gap-5 sm:grid-cols-2">
@@ -187,7 +184,7 @@ export default async function Home() {
                     Your businesses
                   </h2>
                 </div>
-                <div className="flex flex-wrap items-center gap-3"><Link href="/businesses/new" className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Set up client portal</Link><span className="rounded-full bg-white px-3 py-1.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
+                <div className="flex flex-wrap items-center gap-3"><Link href="/businesses/new" className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Create website</Link><span className="rounded-full bg-white px-3 py-1.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
                   {businesses.length} total
                 </span></div>
               </div>
@@ -215,7 +212,7 @@ export default async function Home() {
                         <p>{business.phone_number}</p>
                         <p>Owner: {business.employees[0]?.email ?? "Not assigned"}</p>
                         <p>Owner access: {!business.employees[0] ? "Not assigned" : !business.employees[0].user.mustChangePassword ? "Active" : business.employees[0].user.temporaryExpiresAt && business.employees[0].user.temporaryExpiresAt <= new Date() ? "Password setup expired" : "Pending password setup"}</p>
-                        {business.demoSubscription && <p>Demo subscription: {DEMO_PLANS[business.demoSubscription.plan].label} · ${DEMO_PLANS[business.demoSubscription.plan].cents / 100}/month · {business.demoSubscription.status === "ACTIVE" && !hasWebsiteAccess(business.demoSubscription) ? "EXPIRED" : business.demoSubscription.status.replaceAll("_", " ")}</p>}
+                        {business.demoSubscription && <p>{DEMO_PLANS[business.demoSubscription.plan].label} · ${DEMO_PLANS[business.demoSubscription.plan].cents / 100}/month · {business.demoSubscription.status === "ACTIVE" && !hasWebsiteAccess(business.demoSubscription) ? "EXPIRED" : business.demoSubscription.status.replaceAll("_", " ")}</p>}
                       </div>
                       <div className="mt-4 flex flex-wrap gap-3 text-xs font-semibold text-indigo-700"><Link href={`/businesses/${business.id}/managed-service`} className="underline">Managed content changes</Link><Link href={`/businesses/${business.id}`} className="underline">Business details</Link>{business.websiteTemplate && <><Link href={`/businesses/${business.id}/website`} className="underline">Edit website</Link><Link href={`/sites/${business.id}`} target="_blank" rel="noreferrer" className="underline">Open website</Link></>}</div>
                     </article>
@@ -232,7 +229,7 @@ export default async function Home() {
                   <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
                     No businesses with a Clientflow website are connected to your account yet. Set up a client portal with a website to get started.
                   </p>
-                  <Link href="/businesses/new" className="mt-5 inline-block rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Set up client portal</Link>
+                  <Link href="/businesses/new" className="mt-5 inline-block rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Create website</Link>
                 </div>
               )}
             </section>

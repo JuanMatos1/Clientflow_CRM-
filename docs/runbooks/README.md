@@ -32,3 +32,4 @@ Start from [`_template.md`](_template.md).
 | Runbook | When |
 |---|---|
 | [Run locally on Windows](run-local-windows.md) | Start the CRM, customer pages, and scheduling calendar on Windows |
+| [Owner inquiries and developer replies](change-inquiries.md) | Test signup, private conversations, unread alerts, and persisted replies |

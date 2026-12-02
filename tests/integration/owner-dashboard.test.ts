@@ -1,12 +1,12 @@
 import { createRequire } from "node:module";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DemoPlan } from "../../packages/domain/src/subscription-access";
-type Business = { id: string; name: string; description: string; websiteTemplate: "BARBERSHOP" | "BAKERY" | null; demoSubscription: { plan: DemoPlan; status: string; periodEnd: Date | null } | null };
+type Business = { id: string; name: string; description: string; websiteTemplate: "BARBERSHOP" | "BAKERY" | null; demoSubscription: { plan: DemoPlan; status: string; periodEnd: Date | null; periodStart?: Date | null } | null };
 const state = vi.hoisted(() => ({ userId: "owner-user" as string | null, developer: false, businesses: [] as Business[], reads: vi.fn(), bookings: vi.fn() }));
 vi.mock("../../packages/auth/src/index", () => ({ currentUserId: async () => state.userId }));
 vi.mock("../../packages/domain/src/index", () => ({ getUser: async () => ({ isDeveloper: state.developer }), listOwnerDashboardBusinesses: async (...args: unknown[]) => { state.reads(...args); return state.businesses; } }));
 vi.mock("../../packages/domain/src/bakery", () => ({ upcomingOwnerAppointments: (...args: unknown[]) => state.bookings(...args) }));
-vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 import OwnerDashboardPage from "../../apps/web/app/owner/page";
 const require = createRequire(new URL("../../apps/web/package.json", import.meta.url));
 const { renderToStaticMarkup } = require("react-dom/server");
@@ -17,6 +17,32 @@ beforeEach(() => {
   state.businesses = [{ id: "selected-business", name: "Corner Chair", description: "A local shop", websiteTemplate: "BARBERSHOP", demoSubscription: { plan: "CRM", status: "ACTIVE", periodEnd: new Date(Date.now() + 86400000) } }];
 });
 describe("business owner dashboard", () => {
+  it("uses the actual plan name and exposes support after a previously activated plan is canceled", async () => {
+    state.businesses[0].demoSubscription!.status = "CANCELED";
+    state.businesses[0].demoSubscription!.periodStart = new Date(Date.now() - 86400000);
+    const html = await render();
+    expect(html).toContain("Website + standard CRM");
+    expect(html).not.toContain("Demo subscription");
+    expect(html).not.toContain("Your demo subscription");
+    expect(html).toContain("Support inquiries");
+    expect(html).toContain('aria-label="Send support inquiry"');
+    expect(html).toContain('name="subject"');
+    expect(html).toContain('name="message"');
+  });
+  it("shows a message icon and Subject/Message composer only with an active service", async () => {
+    let html = await render();
+    expect(html).toContain('aria-label="Message developer"');
+    expect(html).toContain('name="subject"');
+    expect(html).toContain('name="message"');
+    expect(html).not.toContain('title="Request a change"');
+    for (const status of ["PENDING", "PAST_DUE", "CANCELED", "EXPIRED"]) {
+      state.businesses[0].demoSubscription!.status = status === "EXPIRED" ? "ACTIVE" : status;
+      state.businesses[0].demoSubscription!.periodEnd = new Date(Date.now() + (status === "EXPIRED" ? -86400000 : 86400000));
+      html = await render();
+      expect(html).not.toContain('aria-label="Message developer"');
+      expect(html).not.toContain('name="subject"');
+    }
+  });
   it("renders upcoming booking details and links to their calendar month", async () => {
     state.bookings.mockResolvedValueOnce([{ id: "booking", appointment_date: new Date("2030-01-03T00:00:00Z"), start_time: new Date("2030-01-03T10:00:00Z"), customer: { first_name: "Salon", last_name: "Visitor" }, location: { name: "Main studio" }, appointment_services: [{ service_name_at_booking: "Haircut" }] }]);
     const html = await render();

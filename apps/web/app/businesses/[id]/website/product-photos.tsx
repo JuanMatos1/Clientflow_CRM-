@@ -27,7 +27,7 @@ export function ProductPhotos({ groups, count, maxImages, publishedCount, disabl
       {maxImages !== null && <progress aria-label="Website photo allowance" value={Math.min(count, maxImages)} max={maxImages} />}</div></header>
     <div className="photo-notices"><p>Shared with your logo and other website images. Up to 10 photos per section.</p>
       {overLimit && <p role="alert" className="rounded-lg border border-amber-500 p-3 text-sm">Your current plan allows {maxImages} photos. Remove {count - maxImages!} to publish; your existing public website stays available.</p>}
-      {atLimit && !overLimit && <p className="rounded-lg border border-amber-500 p-3 text-sm">Photo allowance reached. Remove photos and publish to make room, or change your demo subscription.</p>}
+      {atLimit && !overLimit && <p className="rounded-lg border border-amber-500 p-3 text-sm">Photo allowance reached. Remove photos and publish to make room, or change your subscription.</p>}
       {mustPublishRemovals && <p className="rounded-lg border border-amber-500 p-3 text-sm">Publish your photo removals before uploading replacements.</p>}
     </div>
     <fieldset disabled={disabled} className="photo-upload-card">

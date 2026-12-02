@@ -17,7 +17,7 @@ import { authenticate, startSession } from "../../../../../../packages/auth/src/
  * PasswordLogin: Shared email/password/account-choice validator used by the login API. Defined in
  * packages/domain/src/provisioning.ts.
  * ensureLocalTestAccounts: Development-only, idempotent creation of the fixed developer/owner fixtures and
- * Sample business. Existing passwords and existing business details are not reset. Defined in
+ * template-branded business. Existing passwords and custom business names are not reset. Defined in
  * packages/domain/src/local-test-accounts.ts.
  */
 import { PasswordLogin, ensureLocalTestAccounts } from "../../../../../../packages/domain/src/index";

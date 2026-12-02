@@ -1,7 +1,7 @@
 ---
 type: feature
 ---
-# Developers receive business, prospect, and uptime notifications
+# Owners and developers receive private workspace notifications
 
 ## Why
 
@@ -13,7 +13,8 @@ an external uptime monitor reports an outage or recovery.
 
 - `apps/web/app/page.tsx` and `apps/web/components/`: developer dashboard
   notification bell and unread count.
-- `apps/web/app/notifications/`: developer-only notification center.
+- `apps/web/app/notifications/`: recipient-scoped developer and owner inbox.
+- `apps/web/app/change-requests/`: private owner/developer inquiry conversations.
 - `apps/web/app/businesses/[id]/requests/`: developer-grant-scoped view of
   owner website inquiries and change requests.
 - `apps/web/app/custom-crm-requests/`: developer-only prospect request inbox.
@@ -36,9 +37,24 @@ an external uptime monitor reports an outage or recovery.
 - A notification bell with a visible "Notifications" label appears in the
   developer dashboard header. Its badge shows the signed-in developer's unread
   count and it opens `/notifications`.
-- Only signed-in developer accounts can view or update developer
-  notifications. Each developer has independent read state; one developer
-  marking an item read does not clear another developer's badge.
+- Only signed-in developer accounts can view or update developer notifications.
+  Active owners can view their own developer-reply alerts in the
+  same center, without accessing developer-only events. Each recipient has
+  independent read state; marking an item read does not clear another's badge.
+- General change inquiries and owner follow-ups notify active developers with
+  an explicit business grant. Developer replies notify the submitting owner
+  while that owner's membership is active. Reply alerts link to the exact
+  conversation. Inquiries, replies, their history, and alerts commit atomically;
+  see [subscription lifecycle](../businesses/subscription-lifecycle.md).
+- Successful owner signup notifies active developers granted access to the new
+  business. Signup and its notification commit together; duplicate or failed
+  signup creates no alert. Test-account initialization and billing simulations
+  create no notifications. All business-linked alerts recheck recipient permissions
+  on reads, counts, and mutations; revoked access hides those alerts.
+- The inbox supports All and Unread filters, stable cursor pages of 25, and a
+  global authorized unread count. Mark all read snapshots existing IDs; later
+  arrivals stay unread. Badges and open inboxes poll every 30 seconds in visible
+  tabs and on focus; failures retain existing data with retry feedback.
 - All current developer accounts receive each new event. Notifications are
   created for:
   - a new public website inquiry, visible only to developers with an explicit
@@ -56,7 +72,8 @@ an external uptime monitor reports an outage or recovery.
   status. Unknown and foreign business references do not reveal source data.
 - The notification center lists newest first, supports marking one item or all
   items read, and clearly distinguishes read from unread notifications. Mark
-  read is scoped to the current developer.
+  read is scoped to the current recipient. Opening a link does not implicitly
+  mark an alert read or assert that another participant read a message.
 - The custom CRM request form is part of the tailored-service choice in signup,
   rather than a separate option below sign-in. A prospect submits contact name,
   phone, fallback email, optional business name, requested work, and a future
@@ -81,8 +98,8 @@ an external uptime monitor reports an outage or recovery.
   atomic. Fan-out to developer read-state records is also atomic. A health
   transition and its notification event are persisted atomically.
 - All notification and request queries are scoped to the authenticated
-  developer or explicit business grant. Public and owner requests cannot
-  read developer notifications.
+  recipient and required business permissions. Public requests cannot read
+  notifications, and owner requests cannot read developer-only events.
 - Errors use the standard API error shape and do not expose raw database or
   webhook credentials.
 
@@ -93,7 +110,9 @@ an external uptime monitor reports an outage or recovery.
 | An owner submits a website inquiry | The owner sees it in their existing inbox; developers granted access to that business receive an unread notification |
 | An owner submits an allowed website feature request | The request is saved under existing plan rules and developers granted access to that business are notified |
 | A prospect submits a valid custom CRM request | The request is saved without creating an account and all developers receive a notification |
-| A signed-in owner opens `/notifications` | The request is rejected or redirected; developer-only notification data is not disclosed |
+| A signed-in owner opens `/notifications` | The owner's authorized developer-reply alerts appear; developer-only events remain private |
+| An owner completes registration | Granted active developers receive one new-account alert; subsequent sign-ins do not create signup alerts |
+| Developer replies to an owner inquiry | The owner receives an unread alert linking to the saved conversation |
 | One of two developers marks a notification read | Only that developer's unread count changes |
 | The monitor sends the same down event repeatedly | Only the first down transition creates a notification |
 | A caller posts an invalid monitor secret or payload | The webhook rejects the request and creates no health event or notification |
@@ -110,6 +129,11 @@ an external uptime monitor reports an outage or recovery.
 - Integration tests exercise authenticated monitor down/up transitions,
   repeated-state suppression, duplicate event IDs, and invalid credentials.
 - `pnpm test`, `pnpm typecheck`, and `pnpm build` pass.
+- `tests/integration/change-inquiries.test.ts` and
+  `tests/integration/subscription-lifecycle.test.ts` cover conversation delivery,
+  suppression of simulated billing alerts, idempotent retries, revoked grants, global counts, pagination,
+  and notification failure rollback. Run the fresh-account conversation drill
+  in `docs/runbooks/change-inquiries.md`.
 - Manually submit an owner inquiry and feature request, submit a public custom
   CRM request, verify the developer badge and links, and confirm marking read
   does not alter another developer's badge.
@@ -131,7 +155,8 @@ an external uptime monitor reports an outage or recovery.
 - Custom CRM requests are leads, not promises to build software, accounts,
   quotes, or subscriptions.
 - This feature supports the listed business, prospect, and uptime events;
-  it does not automatically notify on every database or application event.
+  billing and private inquiry conversations are covered by the lifecycle spec.
+  It does not automatically notify on every database or application event.
 - Notification history is retained; marking read does not delete a notification
   or its source record.
 

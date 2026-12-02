@@ -29,9 +29,16 @@ clear actions in a consistent layout and offers destinations the user can access
 - Authenticated account controls have reserved layout space. They do not cover
   navigation, headings, or inputs at desktop, 390px, or 200 percent scaling.
   Public site and booking layouts keep their independent designs.
+- The account bar uses normal document flow, with notifications and sign-out.
+  It scrolls away rather than following the viewport. Subscription navigation
+  lives in the business workspace and uses the selected plan's real service name.
 - Related private pages use consistent spacing, heading hierarchy, card
   surfaces, primary/secondary actions, and visible keyboard focus. Existing
   business data and destination routes remain intact.
+- The developer welcome panel uses a restrained dark background, light heading
+  and supporting text, and compact responsive spacing. Its local text palette
+  overrides the surrounding light workspace so headings remain readable. The
+  panel contains no decorative borders or shapes crossing the text.
 - Private dashboards, business overviews, inboxes, managed service,
   subscriptions, customer/notes pages, bakery tools, and scheduling settings
   share soft surfaces, rounded cards, restrained accent colors, compact
@@ -45,6 +52,12 @@ clear actions in a consistent layout and offers destinations the user can access
   or usage is fabricated for decorative purposes.
 - Business-specific navigation carries the authorized selected business ID.
   Customer-to-calendar navigation retains its workspace and selected business.
+- Support conversations and the developer requests inbox offer a direct Back to
+  dashboard link: `/` for developers and `/owner?businessId=...` for owners.
+  Business details and support inboxes are secondary destinations, never return
+  steps required to reach home. Developers have one support list, the existing
+  business requests inbox; the former developer change-inquiries list redirects
+  there after validating access. Owner inquiry history remains owner-scoped.
 - Owner preview uses the existing workspace destination helper for its return
   link. A website-only owner returns to an accessible website/subscription
   destination instead of a CRM-only screen.
@@ -85,10 +98,15 @@ clear actions in a consistent layout and offers destinations the user can access
 - Exercise developer and owner routes at 1440px, 390px, and 200 percent scaling.
   Check account-header clearance, content wrapping, keyboard focus, and primary
   action visibility. Repeat nested owner pages for all four template themes.
+- On the developer home, check that the welcome heading stays light against its
+  dark panel at desktop and 390px widths, with wrapping and no horizontal overflow.
 - Check selected-business links using two authorized businesses. Check Standard,
   CRM, inactive, legacy, and developer navigation without changing access rules.
 - Run targeted rendering/navigation checks for link destinations and entitlement
   states, plus existing editor and overview drills to detect lost controls.
+- From an owner and developer conversation, click Back to dashboard and verify
+  that one click reaches the role's home. Developer Support inbox opens business
+  requests directly; old change-inquiries links resolve to that same inbox.
 - Run `pnpm exec node tests/browser/workspace-polish.mjs` on an isolated local
   instance. Inspect overview, managed service, and owner screenshots; check
   real requests, allowance changes, all owner themes, and public-page isolation.

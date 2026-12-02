@@ -1,6 +1,7 @@
 // Run with an isolated Chromium browser on port 9391 and pnpm dev running.
 // pnpm exec node tests/browser/subscription-navigation.mjs
 // Read-only checks; does not submit forms or edit saved business data.
+// Requires an existing support conversation for local-test-business.
 import assert from "node:assert/strict";
 
 const base = process.env.API_BASE_URL ?? "http://localhost:3000";
@@ -58,5 +59,18 @@ try {
     await until(`location.pathname+location.search===${JSON.stringify(expected)}&&document.readyState==='complete'`);
     await until(accountType==='owner'?`!!document.querySelector('.owner-workspace')`:`!!document.querySelector('.business-overview')`);
     console.log(`PASS ${accountType}: return button reaches selected business ${accountType==='owner'?'owner dashboard':'details'}`);
+    await send('Page.navigate',{url:`${base}/change-requests?businessId=local-test-business`});
+    const historyPath=accountType==='developer'?'/businesses/local-test-business/requests':'/change-requests';
+    await until(`location.pathname===${JSON.stringify(historyPath)}&&!!document.querySelector('a[href^="/change-requests/"]')`);
+    const thread=await evaluate(`document.querySelector('a[href^="/change-requests/"]').getAttribute('href')`);
+    await send('Page.navigate',{url:base+thread});
+    await until(`!!document.querySelector('nav[aria-label="Support navigation"]')`);
+    const dashboard=accountType==='developer'?'/':'/owner?businessId=local-test-business';
+    assert.equal(await evaluate(`document.querySelector('.thread-nav a').getAttribute('href')`),dashboard);
+    const supportInbox=accountType==='developer'?'/businesses/local-test-business/requests':'/change-requests?businessId=local-test-business';
+    assert.equal(await evaluate(`document.querySelector('.thread-nav a:last-child').getAttribute('href')`),supportInbox);
+    await evaluate(`document.querySelector('.thread-nav a').click()`);
+    await until(`location.pathname+location.search===${JSON.stringify(dashboard)}&&!!document.querySelector(${JSON.stringify(accountType==='developer'?'#overview':'.owner-dashboard')})`);
+    console.log(`PASS ${accountType}: conversation returns directly to dashboard; one support inbox`);
   }
 } finally { socket.close(); }

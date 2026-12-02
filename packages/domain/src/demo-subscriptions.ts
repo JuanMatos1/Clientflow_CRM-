@@ -5,7 +5,7 @@ import { DEMO_PLANS, type DemoPlan } from "./subscription-access";
 
 export const DemoSubscriptionAction = z.object({
   businessId: z.string().min(1).max(100),
-  scenario: z.enum(["ENROLL", "PAY_SUCCESS", "PAY_FAILURE", "CANCEL"]),
+  scenario: z.enum(["ENROLL", "PAY_SUCCESS", "PAY_FAILURE", "CANCEL", "RESUME"]),
   plan: z.enum(["STANDARD", "CRM", "MANAGED"]),
   expectedVersion: z.number().int().min(-1),
 }).strict();
@@ -25,9 +25,9 @@ export function addCalendarMonth(date: Date) {
   return result;
 }
 
-type SnapshotInput = { plan: DemoPlan; status: string; periodStart: Date | null; periodEnd: Date | null; version: number };
+type SnapshotInput = { plan: DemoPlan; status: string; periodStart: Date | null; periodEnd: Date | null; version: number; cancelAtPeriodEnd?: boolean };
 function snapshot(value: SnapshotInput | null) {
-  return value ? { plan: value.plan, status: value.status, version: value.version, periodStart: value.periodStart?.toISOString() ?? null,
+  return value ? { plan: value.plan, status: value.status, version: value.version, cancelAtPeriodEnd: value.cancelAtPeriodEnd ?? false, periodStart: value.periodStart?.toISOString() ?? null,
     periodEnd: value.periodEnd?.toISOString() ?? null, amountCents: DEMO_PLANS[value.plan].cents, currency: "USD", simulated: true } : { subscription: null };
 }
 
@@ -48,6 +48,7 @@ export function listSubscriptionBusinesses(userId: string) {
 export async function getDemoSubscription(userId: string, businessId: string) {
   return prisma.business.findFirst({ where: { id: businessId, ...managerWhere(userId) }, select: {
     id: true, name: true, websiteTemplate: true, demoSubscription: true,
+    demoBillingRecords: { orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
     demoSubscriptionEvents: { orderBy: { version: "desc" }, select: {
       version: true, action: true, before: true, after: true, createdAt: true,
       actor: { select: { id: true, name: true } },
@@ -59,7 +60,7 @@ export async function simulateSubscription(userId: string, input: z.input<typeof
   const action = DemoSubscriptionAction.parse(input);
   return prisma.$transaction(async tx => {
     // Lock the authorized tenant, including enrollment where no subscription exists yet.
-    const business = await tx.business.findFirst({ where: { id: action.businessId, ...managerWhere(userId) }, select: { id: true } });
+    const business = await tx.business.findFirst({ where: { id: action.businessId, ...managerWhere(userId) }, select: { id: true, name: true } });
     if (!business) throw new DomainError("NOT_FOUND", "Business not found");
     await tx.$queryRaw`SELECT "id" FROM "Business" WHERE "id" = ${business.id} FOR UPDATE`;
     const authorized = await tx.business.findFirst({ where: { id: business.id, ...managerWhere(userId) }, select: { id: true } });
@@ -74,10 +75,17 @@ export async function simulateSubscription(userId: string, input: z.input<typeof
     if (action.scenario !== "PAY_SUCCESS" && action.plan !== before.plan) throw new DomainError("CONFLICT", "A plan change requires simulated successful payment.");
     const now = new Date();
     const paid = action.scenario === "PAY_SUCCESS";
+    const futurePeriod = before.status === "ACTIVE" && before.periodEnd !== null && before.periodEnd > now;
+    if (action.scenario === "CANCEL" && (before.cancelAtPeriodEnd || before.status === "CANCELED")) return before;
+    if (action.scenario === "RESUME") {
+      if (!futurePeriod) throw new DomainError("CONFLICT", "This period has ended. Complete simulated payment to restore access.");
+      if (!before.cancelAtPeriodEnd) return before;
+    }
     const renewal = paid && before.plan === action.plan && before.periodEnd && before.periodEnd > now;
     const after = await tx.demoSubscription.update({ where: { businessId: business.id, version: before.version }, data: {
       version: { increment: 1 },
-      status: paid ? "ACTIVE" : action.scenario === "PAY_FAILURE" ? "PAST_DUE" : "CANCELED",
+      status: paid || action.scenario === "RESUME" ? "ACTIVE" : action.scenario === "PAY_FAILURE" ? "PAST_DUE" : futurePeriod ? "ACTIVE" : "CANCELED",
+      cancelAtPeriodEnd: action.scenario === "CANCEL" && futurePeriod,
       plan: paid ? action.plan : before.plan,
       ...(paid ? { periodStart: renewal ? before.periodStart : now, periodEnd: addCalendarMonth(renewal ? before.periodEnd! : now) } : {}),
     } });
@@ -85,6 +93,12 @@ export async function simulateSubscription(userId: string, input: z.input<typeof
       businessId: business.id, actorId: userId, version: after.version, action: action.scenario,
       before: snapshot(before), after: snapshot(after),
     } });
+    if (paid || action.scenario === "PAY_FAILURE") await tx.demoBillingRecord.create({ data: {
+      businessId: business.id, actorId: userId, version: after.version, plan: after.plan,
+      amountCents: DEMO_PLANS[after.plan].cents, currency: "USD", outcome: paid ? "SUCCEEDED" : "FAILED",
+      periodStart: paid ? renewal ? before.periodEnd : now : null, periodEnd: paid ? after.periodEnd : null,
+    } });
+    // Simulations belong in billing history, not the customer-message inbox.
     return after;
   });
 }

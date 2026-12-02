@@ -129,7 +129,12 @@ describe.sequential("disposable subscription lifecycle drill", () => {
     await domain.simulateSubscription(ownerId, action("PAY_SUCCESS", 4, "MANAGED"));
     for (const rows of await crmReads()) expect(rows).toHaveLength(1);
     await domain.simulateSubscription(ownerId, action("CANCEL", 5, "MANAGED"));
-    await expectBlocked();
+    for (const rows of await crmReads()) expect(rows).toHaveLength(1);
+    const scheduled = await db.prisma.demoSubscription.findUniqueOrThrow({ where: { businessId } });
+    expect(scheduled).toMatchObject({ status: "ACTIVE", cancelAtPeriodEnd: true });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try { vi.setSystemTime(scheduled.periodEnd!); await expectBlocked(); }
+    finally { vi.useRealTimers(); }
     expect(await domain.getPublicWebsite(businessId)).toEqual(publicBefore);
     expect(await db.prisma.customer.count({ where: { business_id: businessId } })).toBe(1);
     expect(await db.prisma.note.findUnique({ where: { id: "saved-note" } })).toMatchObject({ content: "Preserve this note" });

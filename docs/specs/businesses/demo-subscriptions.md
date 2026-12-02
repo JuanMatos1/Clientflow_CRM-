@@ -58,7 +58,7 @@ owners retain website editing regardless of subscription state.
   `scripts/preview-demo-subscriptions.ts`, using simulated successful payment
   and examples of all three services. This is a development-data operation,
   not an automatic migration of other businesses. Dashboard cards show their
-  demo service, price, and status. The fixed Sample business is initialized
+  demo service, price, and status. The template-branded local test business is initialized
   with CRM demo access; subsequent logins do not reset its subscription.
 - A signed-in active OWNER member manages their business's subscription. A
   developer may manage it only with an explicit business grant. Staff,
@@ -66,14 +66,17 @@ owners retain website editing regardless of subscription state.
   establishes identity or permission.
 - The subscription page permits simulated checkout, successful renewal, failed
   payment, immediate plan change after simulated successful payment, and
-  immediate cancellation. Every destructive-looking control explicitly says
-  simulated or demo; no CRM or website record is deleted.
+  cancellation at the end of an active paid period, with resumption before
+  expiry. Cancellation without an active paid period is immediate.
+  Payment and cancellation confirmations explicitly identify the simulation;
+  no CRM or website record is deleted. Navigation and business headings use the
+  actual service name rather than a demo subscription label.
 - Renewal extends the existing paid-through date by one calendar month; when
   the prior period has expired, a successful payment starts a new month from
   the current server time. Calendar-month arithmetic clamps month-end dates.
   Successful same-plan recovery preserves any future paid-through time; a
   successful plan change starts a new month immediately without proration.
-- Failed payment or cancellation blocks paid CRM/support access. Website
+- Failed payment or effective cancellation blocks paid CRM/support access. Website
   editing, within the current image allowance, remains available. Successful
   simulated payment restores paid access according to
   the plan. Expired subscriptions retain website editing but grant no paid
@@ -95,6 +98,11 @@ owners retain website editing regardless of subscription state.
   History shows the actor, simulated event, service/price, dates, and result;
   it never represents a real receipt or invoice. Unknown errors use the
   existing safe envelope; malformed input returns 400.
+- Payment attempts also write a durable demo billing record in the transition
+  transaction. Cancellation and resumption produce history without payment
+  records. Simulations never create customer-inbox notifications. See
+  [subscription lifecycle](subscription-lifecycle.md) for billing history,
+  confirmations, and cancellation boundaries.
 
 ## Examples
 
@@ -104,7 +112,7 @@ owners retain website editing regardless of subscription state.
 | Standard owner simulates a successful upgrade to CRM | Existing data is preserved and CRM access becomes available |
 | CRM owner simulates a failed payment | Paid access stops; subscription controls and recovery remain available |
 | Owner simulates successful recovery | Appropriate access returns and one history event is recorded |
-| Owner cancels the demo subscription | Paid CRM/support stops; owner website editing and stored records remain |
+| Owner cancels the demo subscription | Paid access continues until the active period ends; otherwise cancellation is immediate; stored records remain |
 | Business has no subscription record from before this feature | Existing access remains until explicit demo enrollment |
 | User submits another business's ID | 404 and no subscription/history change |
 | Two actions submit the same version | One succeeds; the other returns 409 without a second transition |
@@ -140,9 +148,11 @@ owners retain website editing regardless of subscription state.
   into subscriptions without an explicit enrollment action.
 - Billing status is separate from login identity, website publication, and
   employee activation. No subscription action revokes ownership or deletes data.
-- This demo has no grace period, proration, taxes, refunds, invoicing, automatic
+- This demo has no grace period, proration, taxes, refunds, real invoicing, automatic
   background charging, or scheduler. Renewal/failure controls are explicit
   simulations, and expiry is checked when access is requested.
+- Billing history contains simulated payment attempts, never real invoices or
+  card details. No historical payment attempts are fabricated by migration.
 - Existing local-only signup and production verification restrictions remain.
 - Existing accepted ADRs and applied migrations remain unchanged.
 

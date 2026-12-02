@@ -16,7 +16,7 @@ export function ManagedServiceView({ data }: { data: Awaited<ReturnType<typeof g
       </div>
       {!business.eligible && <p className="ms-notice">An active Managed subscription is required to request or perform further included work. Your history remains available.</p>}
       {business.eligible && data.remaining === 0 && <p className="ms-notice">This month’s included time is used. You can submit requests for the next eligible month. Additional work requires a separate quote.</p>}
-      <div className="ms-allowance-footer"><p>Platform bug fixes and your own website edits never consume these minutes.</p><Link href={`/subscription?businessId=${encodeURIComponent(business.id)}`}>Manage demo subscription <span aria-hidden="true">↗</span></Link></div>
+      <div className="ms-allowance-footer"><p>Platform bug fixes and your own website edits never consume these minutes.</p><Link href={`/subscription?businessId=${encodeURIComponent(business.id)}`}>Manage subscription <span aria-hidden="true">↗</span></Link></div>
     </section>
     <p className="ms-demo-note">Demo workflow: no real charges. New features, redesigns, and extra work require a separate quote. Resets {data.resetsAt.toISOString().slice(0, 10)} at 00:00 UTC; unused minutes do not roll over.</p>
     {business.isOwner && business.eligible && <ManagedRequestForm businessId={business.id} />}

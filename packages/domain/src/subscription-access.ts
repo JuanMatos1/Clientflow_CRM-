@@ -16,6 +16,12 @@ export function hasCrmAccess(subscription: Subscription | null | undefined, now 
   return hasWebsiteAccess(subscription, now) && (!subscription || subscription.plan !== "STANDARD");
 }
 
+// Support remains available to established customers after cancellation or payment trouble.
+// The paid-period start is written by successful checkout, never pending enrollment.
+export function canContactDeveloper(subscription: (Subscription & { periodStart?: Date | null }) | null | undefined) {
+  return hasWebsiteAccess(subscription) || !!subscription?.periodStart;
+}
+
 // A missing record is intentional legacy access, never an implicit paid subscription.
 export function websiteEntitlementWhere(): Prisma.BusinessWhereInput {
   return { OR: [{ demoSubscription: null }, { demoSubscription: { is: {

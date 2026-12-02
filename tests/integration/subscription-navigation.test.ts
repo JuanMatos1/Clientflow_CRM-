@@ -6,7 +6,7 @@ vi.mock("../../packages/domain/src/queries/users", () => ({ getUser: async () =>
 vi.mock("../../packages/domain/src/demo-subscriptions", () => ({
   listSubscriptionBusinesses: async () => [{ id: "other-business", name: "Other business" }, { id: "selected-business", name: "Selected business" }],
   getDemoSubscription: async (_user: string, id: string) => ({ id, name: "Selected business", websiteTemplate: state.template,
-    demoSubscription: { plan: state.plan, status: state.status, periodEnd: new Date(Date.now() + 86400000), version: 1 }, demoSubscriptionEvents: [] }),
+    demoSubscription: { plan: state.plan, status: state.status, periodEnd: new Date(Date.now() + 86400000), version: 1 }, demoSubscriptionEvents: [], demoBillingRecords: [] }),
 }));
 vi.mock("../../packages/domain/src/managed-service", () => ({ getManagedService: async () => null }));
 vi.mock("../../apps/web/app/subscription/demo-controls", () => ({ DemoControls: () => null }));

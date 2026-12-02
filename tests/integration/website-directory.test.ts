@@ -62,10 +62,11 @@ describe.sequential("website-backed developer directory", () => {
     for (const id of [...hidden, "directory-foreign-site"]) expect(html).not.toContain(id);
     expect(html).toMatch(/4 total/);
     expect(html).toContain("Signed-up website");
-    expect(html).toContain("Demo subscription: Standard website");
+    expect(html).toContain("Standard website");
+    expect(html).not.toContain("Demo subscription:");
     expect(html).toContain("$39/month");
     expect(html).toContain("PENDING");
-    expect(html).toContain("Set up client portal");
+    expect(html).toContain("Create website");
     for (const row of rows) expect(html).toContain(`href="/sites/${row.id}"`);
   });
 

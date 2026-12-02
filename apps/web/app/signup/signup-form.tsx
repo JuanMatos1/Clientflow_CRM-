@@ -47,9 +47,11 @@ const planListings: Record<WebsitePlanKey, { label: string; price: string; benef
   PREMIUM: { label: "Managed service", price: "$149/month", benefits: ["Website and standard CRM", "30 minutes of content changes monthly", "Additional work quoted separately"] },
 };
 
-export function OwnerSignupForm() {
+export function OwnerSignupForm({ signedInOwner }: { signedInOwner?: { email: string; name: string } } = {}) {
   const router = useRouter();
-  const [values, setValues] = useState(initialValues);
+  const [values, setValues] = useState(() => ({ ...initialValues, ...(signedInOwner ? {
+    first_name: signedInOwner.name.split(" ")[0] || "Business", last_name: signedInOwner.name.split(" ").slice(1).join(" ") || "Owner", owner_email: signedInOwner.email,
+  } : {}) }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const preview = useRef<HTMLDialogElement>(null);
@@ -65,20 +67,21 @@ export function OwnerSignupForm() {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch("/api/auth/signup", {
+      const { owner_email: _email, password: _password, password_confirmation: _confirmation, ...websiteValues } = values;
+      const response = await fetch(signedInOwner ? "/api/owner/websites" : "/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify(signedInOwner ? websiteValues : values),
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(result?.error?.message ?? "Could not create your demo account.");
+        setError(result?.error?.message ?? "Could not create your website.");
         return;
       }
       router.replace(result.redirectTo);
       router.refresh();
     } catch {
-      setError("Could not create your demo account. Check your connection and try again.");
+      setError("Could not create your website. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -89,9 +92,10 @@ export function OwnerSignupForm() {
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
 
       <fieldset className="space-y-4">
-        <legend className="text-lg font-semibold text-[#172b4d]">Owner account</legend>
+        <legend className="text-lg font-semibold text-[#172b4d]">{signedInOwner ? "Business contact" : "Owner account"}</legend>
+        {signedInOwner && <p className="text-sm text-slate-600">This website will be added to your account: {signedInOwner.email}.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {ownerFields.map(field => <label key={field.name} className="block text-sm font-medium text-slate-700">
+          {ownerFields.filter(field => !signedInOwner || field.name === "first_name" || field.name === "last_name").map(field => <label key={field.name} className="block text-sm font-medium text-slate-700">
             {field.label}
             <input
               name={field.name}
@@ -129,7 +133,7 @@ export function OwnerSignupForm() {
 
       <fieldset className="space-y-4 border-t border-slate-200 pt-6">
         <legend className="text-lg font-semibold text-[#172b4d]">Choose your website design</legend>
-        <p className="text-sm text-slate-500">Select a starting template. You can edit and publish after simulated checkout.</p>
+        <p className="text-sm text-slate-500">Select a starting template. You can edit and publish after creating your website. Activate your service to message your developer about changes.</p>
         <WebsiteTemplatePicker
           value={template}
           onChange={key => setValues(current => ({ ...current, website_template: key, business_type: WEBSITE_TEMPLATES[key].businessType }))}
@@ -208,7 +212,7 @@ export function OwnerSignupForm() {
 
       <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 pt-6">
         <button type="submit" disabled={busy} className="rounded-xl bg-indigo-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
-          {busy ? "Creating your website..." : "Create account & continue to editor"}
+          {busy ? "Creating your website..." : signedInOwner ? "Create website & continue" : "Create account & continue"}
         </button>
         <span className="text-xs text-slate-500">Local demo only. Email verification is not enabled.</span>
       </div>

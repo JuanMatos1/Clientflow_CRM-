@@ -1,7 +1,7 @@
 /*
  * Code guide: packages/domain/src/local-test-accounts.ts
  * Local login fixture setup, called only for the documented development test emails. Upserts fixed identities
- * and Sample business without resetting existing details/passwords. It does not reconstruct every restored
+ * and a template-branded business without resetting custom details/passwords. It does not reconstruct every restored
  * sample website.
  */
 /*
@@ -22,16 +22,23 @@ import { hashPassword } from "@project/auth/password";
  * LOCAL_TEST_PASSWORD: Intentionally public synthetic password for the local test identities; not a
  * production credential.
  */
-import { LOCAL_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD } from "@project/auth/test-accounts";
-import { WEBSITE_TEMPLATE_KEYS } from "./website-templates";
+import { LOCAL_TEST_ACCOUNTS, LOCAL_WEBSITE_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD } from "@project/auth/test-accounts";
+import { WEBSITE_TEMPLATE_KEYS, WEBSITE_TEMPLATES } from "./website-templates";
 import { createPendingDemoSubscription, simulateSubscription } from "./demo-subscriptions";
 
 // This fixed fixture is never an arbitrary account registration endpoint.
 /*
- * Development-only, idempotent creation of the fixed developer/owner fixtures and Sample business. Existing
+ * Development-only, idempotent creation of fixed developer/owner fixtures and a template-branded business. Existing
  * passwords and existing business details are not reset.
  */
 export async function ensureLocalTestAccounts(email: string) {
+  if (process.env.NODE_ENV !== "development") return;
+  const websiteAccount = LOCAL_WEBSITE_TEST_ACCOUNTS.find(account => account.email === email);
+  if (websiteAccount) {
+    await ensureLocalTestAccounts(LOCAL_TEST_ACCOUNTS.developer.email);
+    await ensureWebsiteTestAccount(websiteAccount);
+    return;
+  }
   if (process.env.NODE_ENV !== "development" || !Object.values(LOCAL_TEST_ACCOUNTS).some(account => account.email === email)) return;
   const passwordHash = await hashPassword(LOCAL_TEST_PASSWORD);
   let activateSubscription = false;
@@ -42,8 +49,9 @@ export async function ensureLocalTestAccounts(email: string) {
       } });
     }
     const owner = LOCAL_TEST_ACCOUNTS.owner;
+    const template = WEBSITE_TEMPLATE_KEYS[Math.floor(Math.random() * WEBSITE_TEMPLATE_KEYS.length)];
     const business = await tx.business.upsert({ where: { id: "local-test-business" }, update: {}, create: {
-      id: "local-test-business", name: "Sample business", description: "A sample business portal for testing Clientflow.",
+      id: "local-test-business", name: WEBSITE_TEMPLATES[template].name, description: WEBSITE_TEMPLATES[template].description, websiteTemplate: template,
       business_type: "OTHER", email: "hello@sample-business.test", phone_number: "2125550142",
       employees: { create: { user_id: owner.id, first_name: "Test", last_name: "Owner", email: owner.email,
         phone_number: "2125550142", role: "OWNER", hire_date: new Date() } },
@@ -51,8 +59,11 @@ export async function ensureLocalTestAccounts(email: string) {
     if (business.websiteTemplate === null) {
       await tx.business.update({
         where: { id: business.id },
-        data: { websiteTemplate: WEBSITE_TEMPLATE_KEYS[Math.floor(Math.random() * WEBSITE_TEMPLATE_KEYS.length)] },
+        data: { websiteTemplate: template },
       });
+    }
+    if (/^sample business$/i.test(business.name.trim())) {
+      await tx.business.update({ where: { id: business.id }, data: { name: WEBSITE_TEMPLATES[business.websiteTemplate ?? template].name } });
     }
     const [locationCount, serviceCount, businessHoursCount, staffCount] = await Promise.all([
       tx.location.count({ where: { business_id: business.id } }),
@@ -100,12 +111,6 @@ export async function ensureLocalTestAccounts(email: string) {
         })),
       });
     }
-    if (email === owner.email) {
-      await tx.employee.updateMany({
-        where: { user_id: owner.id, business_id: { not: business.id }, is_active: true },
-        data: { is_active: false },
-      });
-    }
     const developers = await tx.user.findMany({ where: { isDeveloper: true }, select: { id: true } });
     await tx.developerBusinessAccess.createMany({ data: developers.map(developer => ({ developerId: developer.id, businessId: business.id })), skipDuplicates: true });
     const businesses = await tx.business.findMany({ where: { developerAccess: { some: {} } }, select: { id: true } });
@@ -121,4 +126,37 @@ export async function ensureLocalTestAccounts(email: string) {
   if (activateSubscription) await simulateSubscription(LOCAL_TEST_ACCOUNTS.developer.id, {
     businessId: "local-test-business", scenario: "PAY_SUCCESS", plan: "CRM", expectedVersion: 0,
   });
+}
+
+async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOUNTS[number]) {
+  const passwordHash = await hashPassword(LOCAL_TEST_PASSWORD);
+  const { template, ...identity } = account;
+  const sample = WEBSITE_TEMPLATES[template];
+  const businessId = await prisma.$transaction(async tx => {
+    await tx.user.upsert({ where: { id: account.id }, update: {}, create: { ...identity, passwordHash, isDeveloper: false } });
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${account.id} FOR UPDATE`;
+    // Preserve the chosen example and every owner-created website on subsequent logins.
+    const existing = await tx.business.findFirst({ where: { websiteTemplate: template, employees: { some: { user_id: account.id, role: "OWNER", is_active: true } } }, orderBy: { created_at: "asc" } });
+    if (existing) return null;
+    // Reuse only branded synthetic examples already granted to the local developer.
+    const candidates = await tx.business.findMany({ where: { name: sample.name, websiteTemplate: template,
+      developerAccess: { some: { developerId: LOCAL_TEST_ACCOUNTS.developer.id } },
+    }, include: { employees: { where: { role: "OWNER", is_active: true }, select: { email: true } } }, orderBy: { created_at: "asc" } });
+    const syntheticEmail = new RegExp(`^${template.toLowerCase()}-demo-[a-z0-9]+@example\\.test$`);
+    const restored = candidates.find(item => item.employees.length > 0 && item.employees.every(employee => syntheticEmail.test(employee.email)));
+    const business = restored ?? await tx.business.create({ data: {
+      id: `local-website-example-${template.toLowerCase()}`, name: sample.name, description: sample.description,
+      websiteTemplate: template, business_type: sample.businessType, email: sample.email, phone_number: sample.phone,
+      publicAddress: sample.address, openingHours: sample.hours,
+    } });
+    await tx.employee.upsert({ where: { business_id_user_id: { business_id: business.id, user_id: account.id } }, update: {}, create: {
+      business_id: business.id, user_id: account.id, first_name: sample.label, last_name: "Owner", email: account.email,
+      phone_number: sample.phone, role: "OWNER", hire_date: new Date(),
+    } });
+    await tx.developerBusinessAccess.createMany({ data: [LOCAL_TEST_ACCOUNTS.developer, LOCAL_TEST_ACCOUNTS.teammate].map(developer => ({ developerId: developer.id, businessId: business.id })), skipDuplicates: true });
+    if (restored) return null;
+    await createPendingDemoSubscription(tx, business.id, LOCAL_TEST_ACCOUNTS.developer.id, "CRM");
+    return business.id;
+  });
+  if (businessId) await simulateSubscription(LOCAL_TEST_ACCOUNTS.developer.id, { businessId, scenario: "PAY_SUCCESS", plan: "CRM", expectedVersion: 0 });
 }

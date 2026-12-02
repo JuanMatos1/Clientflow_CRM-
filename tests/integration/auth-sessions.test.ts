@@ -243,6 +243,8 @@ describe.sequential("developer provisioning and owner authentication", () => {
       expect(demoSubscription).toMatchObject({ plan: "CRM", status: "ACTIVE", version: 1 });
       const demoBusiness = await db.prisma.business.findUniqueOrThrow({ where: { id: "local-test-business" } });
       expect(WEBSITE_TEMPLATE_KEYS).toContain(demoBusiness.websiteTemplate);
+      expect(demoBusiness.name).toBe(WEBSITE_TEMPLATES[demoBusiness.websiteTemplate!].name);
+      expect(await db.prisma.workspaceNotification.count({ where: { businessId: demoBusiness.id } })).toBe(0);
       const bookingOptions = await domain.getPublicBookingOptions(demoBusiness.id);
       expect(bookingOptions?.services).toEqual([
         expect.objectContaining({ name: "Sample appointment", duration_minutes: 30 }),
@@ -273,6 +275,13 @@ describe.sequential("developer provisioning and owner authentication", () => {
       expect(await db.prisma.demoSubscription.findUnique({ where: { businessId: "local-test-business" } })).toEqual(demoSubscription);
       expect(await db.prisma.demoSubscriptionEvent.count({ where: { businessId: "local-test-business" } })).toBe(2);
       expect((await db.prisma.business.findUniqueOrThrow({ where: { id: demoBusiness.id } })).websiteTemplate).toBe(demoBusiness.websiteTemplate);
+      await db.prisma.business.update({ where: { id: demoBusiness.id }, data: { name: "Sample business" } });
+      await login.POST(request({ email: LOCAL_TEST_ACCOUNTS.developer.email, password: LOCAL_TEST_PASSWORD, accountType: "developer" }));
+      expect((await db.prisma.business.findUniqueOrThrow({ where: { id: demoBusiness.id } })).name).toBe(WEBSITE_TEMPLATES[demoBusiness.websiteTemplate!].name);
+      await db.prisma.business.update({ where: { id: demoBusiness.id }, data: { name: "Custom Client Studio" } });
+      await login.POST(request({ email: LOCAL_TEST_ACCOUNTS.developer.email, password: LOCAL_TEST_PASSWORD, accountType: "developer" }));
+      expect((await db.prisma.business.findUniqueOrThrow({ where: { id: demoBusiness.id } })).name).toBe("Custom Client Studio");
+      expect(await db.prisma.workspaceNotification.count({ where: { businessId: demoBusiness.id } })).toBe(0);
       await db.prisma.business.create({
         data: {
           id: "local-test-other-business",
@@ -298,7 +307,7 @@ describe.sequential("developer provisioning and owner authentication", () => {
       expect(owner.status).toBe(200); expect((await owner.json()).redirectTo).toBe("/owner");
       const ownerId = await authentication.currentUserId();
       expect(ownerId).toBe(LOCAL_TEST_ACCOUNTS.owner.id);
-      expect((await domain.listBusinesses(ownerId!)).map(business => business.id)).toEqual(["local-test-business"]);
+      expect((await domain.listBusinesses(ownerId!)).map(business => business.id).sort()).toEqual(["local-test-business", "local-test-other-business"].sort());
       const editor = await domain.getWebsiteEditor(ownerId!, "local-test-business");
       expect(editor.websiteTemplate).toBe(demoBusiness.websiteTemplate);
       expect(editor.headline).toBe(WEBSITE_TEMPLATES[demoBusiness.websiteTemplate!].headline);
@@ -306,9 +315,41 @@ describe.sequential("developer provisioning and owner authentication", () => {
       expect(await db.prisma.employee.findMany({
         where: { user_id: ownerId, is_active: true },
         select: { business_id: true },
-      })).toEqual([{ business_id: "local-test-business" }]);
+      })).toEqual(expect.arrayContaining([{ business_id: "local-test-business" }, { business_id: "local-test-other-business" }]));
     } finally { vi.unstubAllEnvs(); context.values.clear(); }
-  });
+  }, 20_000); // Repeated real scrypt logins also verify placeholder repair and custom-name preservation.
+  it("provides separate template owner logins and preserves their website edits", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      const { LOCAL_WEBSITE_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD, isLocalTestAccount } = await import("../../packages/auth/src/test-accounts");
+      const originalOwner = await db.prisma.user.create({ data: { email: "bakery-demo-preserved@example.test" } });
+      const restored = await db.prisma.business.create({ data: {
+        name: "Golden Crumb Bakery", websiteTemplate: "BAKERY", business_type: "BAKERY", email: "bakery@example.test", phone_number: "2125550142", description: "Saved bakery copy",
+        employees: { create: { user_id: originalOwner.id, email: "bakery-demo-preserved@example.test", first_name: "Original", last_name: "Owner", phone_number: "2125550142", role: "OWNER", hire_date: new Date() } },
+        developerAccess: { create: { developerId: "local-test-developer" } },
+      } });
+      for (const account of LOCAL_WEBSITE_TEST_ACCOUNTS) {
+        context.values.clear();
+        expect(isLocalTestAccount(account.id)).toBe(true);
+        expect((await login.POST(request({ email: account.email, password: LOCAL_TEST_PASSWORD, accountType: "owner" }))).status).toBe(200);
+        expect(await authentication.currentUserId()).toBe(account.id);
+        const owned = await domain.listOwnerDashboardBusinesses(account.id);
+        expect(owned).toHaveLength(1);
+        expect(owned[0].websiteTemplate).toBe(account.template);
+        if (account.template === "BAKERY") {
+          expect(owned[0]).toMatchObject({ id: restored.id, description: "Saved bakery copy" });
+          expect(await db.prisma.employee.count({ where: { business_id: restored.id, user_id: originalOwner.id, is_active: true } })).toBe(1);
+          expect(await db.prisma.demoSubscription.findUnique({ where: { businessId: restored.id } })).toBeNull();
+        }
+        await db.prisma.business.update({ where: { id: owned[0].id }, data: { description: "My saved website copy" } });
+        await domain.ensureLocalTestAccounts(account.email);
+        expect((await domain.listOwnerDashboardBusinesses(account.id))[0].description).toBe("My saved website copy");
+        expect(await db.prisma.workspaceNotification.count({ where: { businessId: owned[0].id } })).toBe(0);
+      }
+      vi.stubEnv("NODE_ENV", "production");
+      expect(await authentication.currentSession()).toBeNull();
+    } finally { vi.unstubAllEnvs(); context.values.clear(); }
+  }, 30_000);
   it("checks the chosen login type against the stored role without granting privileges", async () => {
     vi.stubEnv("NODE_ENV", "development");
     context.values.clear();

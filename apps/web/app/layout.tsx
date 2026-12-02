@@ -13,7 +13,6 @@
  */
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "../components/app-link";
 /*
  * Import connection: ../../../packages/auth/src/index -> packages/auth/src/index.ts.
  * currentSession: Reads the opaque cookie, hashes its token, and loads its persisted session plus limited
@@ -34,6 +33,7 @@ import { SignOutButton } from "./sign-out-button";
 import "./globals.css";
 import "../components/workspace-surface.css";
 import { WorkspaceSurface } from "../components/workspace-surface";
+import { WorkspaceNotificationBell } from "../components/workspace-notification-bell";
 
 // Browser/document metadata for the shared layout, not a business record.
 export const metadata: Metadata = {
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
  */
 async function SessionHeader() {
   const userId = await currentSession();
-  return userId ? <header className="workspace-account fixed right-5 top-3 z-50 flex items-center gap-2 rounded-lg bg-white shadow-sm"><Link href="/subscription" className="px-3 py-2 text-sm font-medium text-indigo-700">Demo subscription</Link><SignOutButton /></header> : null;
+  return userId ? <header className="workspace-account flex items-center gap-2 rounded-lg bg-white shadow-sm">{!userId.restricted && !userId.user.isDeveloper && !userId.user.mustChangePassword && <WorkspaceNotificationBell userId={userId.userId} />}<SignOutButton /></header> : null;
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

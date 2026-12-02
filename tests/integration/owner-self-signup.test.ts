@@ -48,6 +48,7 @@ describe.sequential("local owner self-signup", () => {
   let auth: typeof import("../../packages/auth/src/index");
   let domain: typeof import("../../packages/domain/src/index");
   let signup: typeof import("../../apps/web/app/api/auth/signup/route");
+  let websites: typeof import("../../apps/web/app/api/owner/websites/route");
   let ownerId: string;
   let businessId: string;
 
@@ -58,6 +59,7 @@ describe.sequential("local owner self-signup", () => {
     auth = await import("../../packages/auth/src/index");
     domain = await import("../../packages/domain/src/index");
     signup = await import("../../apps/web/app/api/auth/signup/route");
+    websites = await import("../../apps/web/app/api/owner/websites/route");
     const { hashPassword } = await import("../../packages/auth/src/password");
     const passwordHash = await hashPassword("a developer account password");
     await db.prisma.user.create({ data: {
@@ -109,6 +111,9 @@ describe.sequential("local owner self-signup", () => {
     expect(business.employees).toHaveLength(1);
     expect(business.employees[0]).toMatchObject({ user_id: ownerId, role: "OWNER", is_active: true });
     expect(await db.prisma.developerBusinessAccess.count({ where: { businessId } })).toBe(1);
+    const notice = await db.prisma.workspaceNotification.findMany({ where: { businessId } });
+    expect(notice).toHaveLength(1);
+    expect(notice[0]).toMatchObject({ type: "BUSINESS_SIGNUP", title: "New business account", href: `/businesses/${businessId}` });
 
     const publicSite = await domain.getPublicWebsite(businessId);
     expect(JSON.stringify(publicSite)).not.toContain("Private Billing");
@@ -123,13 +128,73 @@ describe.sequential("local owner self-signup", () => {
     expect(await domain.getWebsiteEditor(ownerId, businessId)).toMatchObject({ id: businessId });
   });
 
+  it("adds a website to the signed-in owner without changing identity, credentials, or session", async () => {
+    await auth.startSession(await auth.authenticate(signupInput.owner_email, password, "owner"));
+    const token = context.values.get(auth.SESSION_COOKIE);
+    const before = await db.prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
+    const { owner_email, password: _password, password_confirmation, ...details } = signupInput;
+    const response = await websites.POST(request({ ...details, name: "Casey's second website", website_template: "BAKERY" }));
+    expect(response.status).toBe(200);
+    const { redirectTo } = await response.json();
+    const addedId = new URL(redirectTo, "http://localhost").searchParams.get("businessId")!;
+    expect(context.values.get(auth.SESSION_COOKIE)).toBe(token);
+    expect(await auth.currentUserId()).toBe(ownerId);
+    expect(await db.prisma.user.findUniqueOrThrow({ where: { id: ownerId } })).toEqual(before);
+    expect((await domain.listOwnerDashboardBusinesses(ownerId)).map(item => item.id)).toEqual(expect.arrayContaining([businessId, addedId]));
+    expect(await db.prisma.demoSubscription.findUnique({ where: { businessId: addedId } })).toMatchObject({ status: "PENDING", plan: "CRM" });
+    expect(await db.prisma.workspaceNotification.findMany({ where: { businessId: addedId } })).toMatchObject([{ type: "BUSINESS_WEBSITE_CREATED" }]);
+    await auth.endSession();
+    await auth.startSession(await auth.authenticate(signupInput.owner_email, password, "owner"));
+    expect((await domain.listOwnerDashboardBusinesses(ownerId)).map(item => item.id)).toEqual(expect.arrayContaining([businessId, addedId]));
+    const count = await db.prisma.business.count();
+    expect((await websites.POST(request({ ...details, userId: "someone-else" }))).status).toBe(400);
+    expect((await websites.POST(request({ ...details, owner_email: "someone-else@test.invalid" }))).status).toBe(400);
+    expect((await websites.POST(request({ ...details, name: "" }))).status).toBe(400);
+    expect(await db.prisma.business.count()).toBe(count);
+  });
+
+  it("rejects anonymous and developer website creation and rolls back failed notifications", async () => {
+    const { owner_email, password: _password, password_confirmation, ...details } = signupInput;
+    expect((await websites.POST(request(details))).status).toBe(401);
+    await auth.startSession(await auth.authenticate("developer@signup.test", "a developer account password", "developer"));
+    expect((await websites.POST(request(details))).status).toBe(404);
+    await auth.startSession(await auth.authenticate(signupInput.owner_email, password, "owner"));
+    const count = await db.prisma.business.count();
+    await db.prisma.$executeRawUnsafe(`CREATE FUNCTION reject_added_website_notice() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."type" = 'BUSINESS_WEBSITE_CREATED' THEN RAISE EXCEPTION 'test notification failure'; END IF; RETURN NEW; END $$`);
+    await db.prisma.$executeRawUnsafe(`CREATE TRIGGER reject_added_website_notice BEFORE INSERT ON "WorkspaceNotification" FOR EACH ROW EXECUTE FUNCTION reject_added_website_notice()`);
+    try {
+      expect((await websites.POST(request(details))).status).toBe(500);
+      expect(await db.prisma.business.count()).toBe(count);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`DROP TRIGGER reject_added_website_notice ON "WorkspaceNotification"`);
+      await db.prisma.$executeRawUnsafe(`DROP FUNCTION reject_added_website_notice()`);
+    }
+    process.env.NODE_ENV = "production";
+    expect((await websites.POST(request(details))).status).toBe(404);
+  });
+
   it("rejects duplicate email signups without changing existing records", async () => {
     const businessesBefore = await db.prisma.business.count();
+    const notificationsBefore = await db.prisma.workspaceNotification.count();
     const response = await signup.POST(request({ ...signupInput, owner_email: signupInput.owner_email.toUpperCase() }));
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe("CONFLICT");
     expect(await db.prisma.business.count()).toBe(businessesBefore);
     expect(await db.prisma.user.count({ where: { email: signupInput.owner_email } })).toBe(1);
+    expect(await db.prisma.workspaceNotification.count()).toBe(notificationsBefore);
+  });
+
+  it("rolls back a new account if its signup notification cannot be saved", async () => {
+    const before = await Promise.all([db.prisma.user.count(), db.prisma.business.count(), db.prisma.workspaceNotification.count()]);
+    await db.prisma.$executeRawUnsafe(`CREATE FUNCTION reject_signup_notice() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$`);
+    await db.prisma.$executeRawUnsafe(`CREATE TRIGGER reject_signup_notice BEFORE INSERT ON "WorkspaceNotification" FOR EACH ROW EXECUTE FUNCTION reject_signup_notice()`);
+    try {
+      expect((await signup.POST(request({ ...signupInput, owner_email: "notice-failure@signup.test" }))).status).toBe(500);
+      expect(await Promise.all([db.prisma.user.count(), db.prisma.business.count(), db.prisma.workspaceNotification.count()])).toEqual(before);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`DROP TRIGGER reject_signup_notice ON "WorkspaceNotification"`);
+      await db.prisma.$executeRawUnsafe(`DROP FUNCTION reject_signup_notice()`);
+    }
   });
 
   it("rolls back owner, business, membership, billing, and subscription when initial history fails", async () => {
@@ -169,7 +234,29 @@ describe.sequential("local owner self-signup", () => {
     });
     await expect(domain.getWebsiteEditor(ownerId, second.business.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(domain.getWebsiteEditor(ownerId, "unknown-business")).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect((await domain.listOwnerDashboardBusinesses(ownerId)).map(business => business.id)).toEqual([businessId]);
+    const ownedIds = (await domain.listOwnerDashboardBusinesses(ownerId)).map(business => business.id);
+    expect(ownedIds).toContain(businessId);
+    expect(ownedIds).not.toContain(second.business.id);
+  });
+
+  it("requires checkout before a fresh owner can send an inquiry, then delivers developer replies without manual grants", async () => {
+    const { randomUUID } = await import("node:crypto");
+    const conversation = await import("../../packages/domain/src/change-inquiries");
+    const inbox = await import("../../packages/domain/src/workspace-inbox");
+    const response = await signup.POST(request({ ...signupInput, owner_email: "conversation@signup.test", website_plan: "FREE" }));
+    expect(response.status).toBe(200);
+    const userId = (await auth.currentUserId())!;
+    const business = (await domain.listOwnerDashboardBusinesses(userId))[0];
+    const developer = await db.prisma.user.findUniqueOrThrow({ where: { email: "developer@signup.test" } });
+    const draft = { businessId: business.id, title: "Change our homepage", description: "Please add our new hours.", submissionKey: randomUUID() };
+    await expect(conversation.createChangeInquiry(userId, draft)).rejects.toMatchObject({ code: "CONFLICT" });
+    await domain.simulateSubscription(userId, { businessId: business.id, scenario: "PAY_SUCCESS", plan: "STANDARD", expectedVersion: 0 });
+    const inquiry = await conversation.createChangeInquiry(userId, { businessId: business.id, title: "Change our homepage",
+      description: "Please add our new hours.", submissionKey: randomUUID() });
+    expect((await inbox.getWorkspaceInbox(developer.id)).items.some(item => item.href === `/change-requests/${inquiry.id}`)).toBe(true);
+    await conversation.replyToChangeInquiry(developer.id, { inquiryId: inquiry.id, body: "I can help with that.", submissionKey: randomUUID() });
+    expect((await inbox.getWorkspaceInbox(userId)).items.some(item => item.title === "Your developer replied")).toBe(true);
+    expect((await conversation.getChangeInquiry(userId, inquiry.id)).messages[0].body).toBe("I can help with that.");
   });
 
   it("returns not-found and creates no account when signup is outside local development", async () => {

@@ -304,6 +304,9 @@ model Business {
   bakeryProducts BakeryProduct[]
   bakeryDelivery BakeryDelivery?
   bakeryOrders BakeryOrder[]
+  changeInquiries ChangeInquiry[]
+  workspaceNotifications WorkspaceNotification[]
+  demoBillingRecords DemoBillingRecord[]
 }
 
 model BakeryProduct {
@@ -413,6 +416,11 @@ model Location {
 // Login identity shared across business memberships. Password/session data is separate from public business
 // and staff/customer contact details.
 model User {
+  demoBillingRecords DemoBillingRecord[]
+  changeInquiries ChangeInquiry[]
+  inquiryMessages ChangeInquiryMessage[]
+  inquiryEvents ChangeInquiryEvent[]
+  workspaceNotifications WorkspaceNotification[]
   // Primary identifier for this record; private access still requires the relevant authorization check.
   id            String     @id @default(cuid())
   // Legacy usernames and memberships remain stored; password accounts use email.
@@ -523,6 +531,7 @@ enum DemoSubscriptionStatus {
 }
 
 model DemoSubscription {
+  cancelAtPeriodEnd Boolean @default(false)
   businessId String @id
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   plan DemoServicePlan
@@ -846,4 +855,91 @@ model WebsiteFeatureRequest {
   submittedBy   User     @relation(fields: [submittedById], references: [id], onDelete: Restrict)
 
   @@index([businessId, createdAt])
+}
+
+// Private owner/developer conversations; paid fulfillment is a separate workflow.
+model ChangeInquiry {
+  id String @id @default(cuid())
+  businessId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  submittedById String
+  submittedBy User @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  submissionKey String
+  title String
+  description String
+  createdAt DateTime @default(now())
+  messages ChangeInquiryMessage[]
+  events ChangeInquiryEvent[]
+  notifications WorkspaceNotification[]
+  @@unique([submittedById, submissionKey])
+  @@index([businessId, createdAt, id])
+}
+
+model ChangeInquiryMessage {
+  id String @id @default(cuid())
+  inquiryId String
+  inquiry ChangeInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  senderId String
+  sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  senderName String
+  senderRole String
+  submissionKey String
+  body String
+  createdAt DateTime @default(now())
+  event ChangeInquiryEvent?
+  @@unique([inquiryId, senderId, submissionKey])
+  @@index([inquiryId, createdAt, id])
+}
+
+// Immutable action metadata saved atomically with each inquiry/message.
+model ChangeInquiryEvent {
+  id String @id @default(cuid())
+  inquiryId String
+  inquiry ChangeInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action String
+  messageId String? @unique
+  message ChangeInquiryMessage? @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([inquiryId, createdAt])
+}
+
+// Recipient-scoped alerts, with access rechecked against the linked business/thread.
+model WorkspaceNotification {
+  id String @id @default(cuid())
+  recipientId String
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  businessId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  inquiryId String?
+  inquiry ChangeInquiry? @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  eventKey String
+  type String
+  title String
+  message String
+  href String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, readAt, createdAt, id])
+}
+
+// Local payment-attempt ledger; never a real charge, invoice, or payment credential.
+model DemoBillingRecord {
+  id String @id @default(cuid())
+  businessId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  version Int
+  plan DemoServicePlan
+  amountCents Int
+  currency String @default("USD")
+  outcome String
+  periodStart DateTime?
+  periodEnd DateTime?
+  createdAt DateTime @default(now())
+  @@unique([businessId, version])
+  @@index([businessId, createdAt, id])
 }

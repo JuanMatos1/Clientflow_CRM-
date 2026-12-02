@@ -102,7 +102,7 @@ export {
 // ProvisionBusinessInput } -> packages/domain/src/provisioning.ts. Importing this entry exposes definitions;
 // it does not call them.
 export { PasswordLogin, ChangePassword, ProvisionBusiness, provisionBusiness, regenerateOwnerPassword, requireDeveloper, listProvisionedBusinesses, getProvisionedBusiness, type ProvisionBusinessInput } from "./provisioning";
-export { OwnerSignup, createLocalOwnerSignup, isLocalOwnerSignupEnabled, type OwnerSignupInput, type ParsedOwnerSignup } from "./owner-signup";
+export { OwnerSignup, OwnerWebsite, createLocalOwnerSignup, createLocalOwnerWebsite, isLocalOwnerSignupEnabled, type OwnerSignupInput, type ParsedOwnerSignup } from "./owner-signup";
 // Re-export connection: { listServices, getService, createService } ->
 // packages/domain/src/queries/services.ts. Importing this entry exposes definitions; it does not call them.
 export { listServices, getService, createService } from "./queries/services";

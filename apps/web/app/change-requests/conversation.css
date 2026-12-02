@@ -1,0 +1,30 @@
+.app-workspace>main.support-thread{max-width:960px;padding-top:30px;padding-bottom:64px}
+.thread-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+.thread-nav a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid #e8dfef;border-radius:10px;background:#fff;color:#705397;font-size:13px;font-weight:600;text-decoration:none}
+.thread-overview{padding:26px 28px;border:1px solid #e8dfef;border-radius:20px;background:#fff}
+.thread-overview-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.thread-category{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#80658f}
+.thread-state{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 10px;background:#f6f2fa;color:#78638c;font-size:11px;font-weight:600}
+.thread-state::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.app-workspace main.support-thread .thread-overview h1{font-size:clamp(24px,3.4vw,32px);line-height:1.3;margin:0;overflow-wrap:anywhere}
+.thread-business{display:flex;align-items:center;gap:8px;font-size:13px;color:#82738f;margin-top:13px}
+.thread-section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:28px 0 16px}
+.thread-section-heading h2{margin:0;font-size:17px!important}.thread-section-heading p{margin:4px 0 0;font-size:12px;color:#82738f}
+.thread-message-count{font-size:11px;color:#82738f;white-space:nowrap}
+.thread-messages{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.thread-message{padding:22px 24px;background:#fff;border:1px solid #e8dfef;border-radius:16px;box-shadow:0 3px 12px #36214803}
+.thread-message-developer{border-left:3px solid #a38abb;background:#fdfcff}
+.thread-message-header{display:flex;align-items:flex-start;gap:12px}
+.thread-avatar{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;background:#f1ebf8;color:#80609f;font-size:12px;font-weight:700}
+.thread-message-developer .thread-avatar{background:#eaf3ed;color:#426c53}
+.thread-sender{min-width:0;flex:1}.thread-sender strong{display:block;font-size:13px;font-weight:600;color:#3b3045;overflow-wrap:anywhere}
+.thread-sender-role{display:block;margin-top:3px;font-size:11px;color:#8a7d95}
+.thread-message-time{margin-left:auto;padding-top:2px;font-size:11px;line-height:1.6;color:#8a7d95;text-align:right}
+.thread-message-body{margin:18px 0 0;padding-left:50px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:#473c52}
+.thread-awaiting{margin-top:16px;padding:13px 16px;border:1px dashed #e3daed;border-radius:12px;font-size:12px;color:#82738f;background:#fcfaff}
+.thread-reply{margin-top:24px;padding:24px;border:1px solid #e8dfef;border-radius:18px;background:#fff}
+.thread-reply label{font-size:14px!important;font-weight:600}.thread-reply textarea{display:block;width:100%;min-height:140px;margin-top:14px;border:1px solid #e8dfef;border-radius:12px;padding:13px;font:inherit;line-height:1.7;resize:vertical}
+.thread-reply-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:14px}
+.thread-reply-footer p{font-size:11px;color:#8a7d95;margin:0}.thread-send{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:0;border-radius:10px;padding:11px 18px;background:#7956b1;color:#fff;font-size:13px;font-weight:600}.thread-send:disabled{opacity:.6}
+.thread-privacy{margin-top:14px;color:#8a7d95;font-size:11px;text-align:center}
+@media(max-width:600px){.thread-nav{gap:8px;margin-bottom:18px}.thread-nav a{font-size:12px;padding:8px 11px}.thread-overview{padding:20px}.thread-message{padding:18px}.thread-message-header{flex-wrap:wrap;gap:10px}.thread-message-time{width:100%;text-align:left;margin-left:48px;padding:0}.thread-message-body{padding-left:0;margin-top:14px}.thread-reply{padding:18px}.thread-message-count{display:none}.thread-overview-top{align-items:flex-start}}

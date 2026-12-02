@@ -32,6 +32,19 @@ one business experience.
 
 ## Behavior
 
+- Signed-in owners can choose Create website from their dashboard. The standard
+  template form shows their existing email and omits password/account fields;
+  it adds a new business and active OWNER membership to the current account.
+  `/api/owner/websites` derives identity only from the regular server session,
+  rejects submitted identity fields, and rejects developers and activation-only
+  sessions. Creating a website preserves the session, existing websites, and
+  account credentials, then opens checkout for the newly selected service.
+  Creation, billing address, pending subscription/history, developer grants,
+  and New business website notifications commit together. Login never removes
+  these memberships. The same local-development restriction applies.
+- Signed-in developers use Create website to open existing client provisioning;
+  opening `/signup` as a developer goes there without switching accounts.
+
 - Signup first offers Standard website and Tailored website & CRM. Standard
   website opens the account/template/plan form described here. The tailored
   option collects contact information and a preferred callback time inside
@@ -103,6 +116,12 @@ one business experience.
   behavior remain unchanged.
 - Website editing and publishing are available before checkout and in every
   subscription state; paid CRM/support remain subject to their entitlements.
+- After checkout activates a service, owners can send general change inquiries
+  through the Message developer icon and its Subject/Message dialog. Pending
+  checkout cannot create new inquiries. Granted developers receive alerts,
+  can reply, and the submitting owner can continue the saved conversation.
+  This contact channel is separate from the paid feature-request allowances and
+  Managed fulfillment; see [subscription lifecycle](subscription-lifecycle.md).
 - The owner's appointments, customers, notes, hours/staff, services, inquiries,
   and website-management pages use the selected website template's admin palette:
   warm cream and brown for Bakery, charcoal and gold for Barbershop, light blush
@@ -111,9 +130,11 @@ one business experience.
 - Owner entry opens the selected authorized business dashboard for every plan
   and subscription state, including legacy access; see `owner-dashboard.md`.
 - Shared navigation offers Appointments and Customers when CRM is available,
-  Edit Website for every configured owner website, Preview Website, and Demo
-  subscription. Subscription management remains reachable from the session header
-  when a saved CRM/editor URL is unavailable. Preview displays published content.
+  Edit Website for every configured owner website, and Preview Website. The
+  business header and account card identify the actual subscription plan and
+  link to its management page. The normal-flow account bar contains notifications
+  and sign-out; Notifications provides a route back to the owner dashboard from
+  unavailable saved CRM/editor URLs. Preview displays published content.
 - The owner calendar does not repeat an inline Business Dashboard link.
 - Workspace theming and navigation are presentation only. The existing session,
   active OWNER membership, and website authorization checks remain authoritative.
@@ -147,6 +168,15 @@ one business experience.
 | Owner publishes the heading change | The in-app owner preview and public website show the new published heading |
 
 ## Verify
+
+- Create two websites under one signed-in owner; confirm account/session stay
+  unchanged, both remain in the business switcher after signing out and back in,
+  and each has independent checkout state. Check anonymous, developer, restricted,
+  forged-identity, invalid-input, and rolled-back notification cases.
+- Run `pnpm exec node tests/browser/website-accounts.mjs` with
+  `INQUIRY_TEST_DISPOSABLE=true` against an isolated in-memory app on port 3100.
+  Verify each template login and preview, owner creation through the form,
+  persistent business switching, and the developer creation entry point.
 
 - Integration tests cover signup validation, local-only environment gating,
   plan validation and persistence, atomic business/membership creation,

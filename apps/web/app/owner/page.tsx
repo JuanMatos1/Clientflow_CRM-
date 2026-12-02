@@ -1,10 +1,12 @@
 import { currentUserId } from "@project/auth";
 import { getUser, listOwnerDashboardBusinesses } from "@project/domain";
 import { upcomingOwnerAppointments } from "../../../../packages/domain/src/bakery";
+import { isLocalOwnerSignupEnabled } from "../../../../packages/domain/src/owner-signup";
 import { notFound, redirect } from "next/navigation";
 import Link from "../../components/app-link";
-import { DEMO_PLANS, hasCrmAccess, hasWebsiteAccess, ownerWorkspaceHref } from "../../../../packages/domain/src/subscription-access";
+import { canContactDeveloper, DEMO_PLANS, hasCrmAccess, hasWebsiteAccess, ownerWorkspaceHref } from "../../../../packages/domain/src/subscription-access";
 import { OwnerWorkspace } from "../../components/owner-workspace";
+import { MessageDeveloper } from "../../components/message-developer";
 import "./owner-dashboard.css";
 
 export const dynamic = "force-dynamic";
@@ -36,17 +38,24 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
   const businesses = await listOwnerDashboardBusinesses(userId);
   const business = businessId === undefined ? businesses[0] : businesses.find(item => item.id === businessId);
   if (businessId !== undefined && !business) notFound();
-  if (!business) return <main className="od-empty"><h1>Your business dashboard</h1><p>No business workspace is linked to your account. Contact your Clientflow developer to get access.</p></main>;
+  if (!business) return <main className="od-empty"><h1>Your business dashboard</h1><p>No business workspace is linked to your account.</p>{isLocalOwnerSignupEnabled() ? <Link href="/signup?option=standard" className="od-button">Create website</Link> : <p>Contact your Clientflow developer to get access.</p>}</main>;
   const query = `?businessId=${encodeURIComponent(business.id)}`;
   const subscription = business.demoSubscription;
+  const planName = subscription ? DEMO_PLANS[subscription.plan].label : "Website service";
+  const supportEligible = canContactDeveloper(subscription);
   const websiteAccess = hasWebsiteAccess(subscription), crmAccess = hasCrmAccess(subscription);
   const upcoming = crmAccess ? await upcomingOwnerAppointments(userId, business.id) : [];
-  const status = !subscription ? "Legacy access" : subscription.status === "ACTIVE" ? websiteAccess ? "Active" : "Expired"
+  const status = !subscription ? "Legacy access" : subscription.status === "ACTIVE" ? websiteAccess ? subscription.cancelAtPeriodEnd ? "Cancellation scheduled" : "Active" : subscription.cancelAtPeriodEnd ? "Canceled" : "Expired"
     : ({ PENDING: "Pending activation", CANCELED: "Canceled", PAST_DUE: "Payment overdue" }[subscription.status] ?? "Unavailable");
   return <OwnerWorkspace business={business} active="home"><main className="owner-dashboard">
+    {isLocalOwnerSignupEnabled() && <div className="flex justify-end"><Link href="/signup?option=standard" className="od-button">Create website</Link></div>}
     <header className="od-intro"><div><p className="od-eyebrow">Your business, in one place</p><h1>Business dashboard</h1><p>Manage your website, care for your customers, and find your next step.</p></div><span className={`od-status ${websiteAccess ? "od-status-active" : ""}`}>{status}</span></header>
     {businesses.length > 1 && <nav aria-label="Choose your business" className="od-switcher">{businesses.map(item => <Link key={item.id} href={ownerWorkspaceHref(item)} aria-current={item.id === business.id ? "page" : undefined}>{item.name}</Link>)}</nav>}
-    {!websiteAccess && <aside className="od-notice"><div><h2>Your dashboard is still available</h2><p>Your demo subscription is {status.toLowerCase()}. You can still edit and publish your website within its image allowance. CRM and paid support tools require an active eligible plan.</p></div><Link href={`/subscription${query}`} className="od-button">Manage subscription <span aria-hidden="true">→</span></Link></aside>}
+    {!websiteAccess && <aside className="od-notice"><div><h2>Your dashboard is still available</h2><p>Your {planName} subscription is {status.toLowerCase()}. You can still edit and publish your website within its image allowance. CRM and managed work require an active eligible plan.</p></div><Link href={`/subscription${query}`} className="od-button">Manage subscription <span aria-hidden="true">→</span></Link></aside>}
+    <section className="od-group od-support" aria-labelledby="od-support-heading">
+      <div><h2 id="od-support-heading">Support inquiries</h2><p className="od-support-description">Ask your developer for help or request changes to your website. Send a subject and message, and follow replies in your conversation.</p></div>
+      <div className="od-support-actions">{supportEligible ? <MessageDeveloper businessId={business.id} businessName={business.name} label="Send support inquiry" /> : <><p className="od-locked">Complete checkout to send your first support inquiry.</p><Link href={`/subscription${query}`} className="od-button">Activate your service</Link></>}<Link href={`/change-requests${query}`} className="od-support-history">View inquiries & replies</Link></div>
+    </section>
     <div className="od-grid">
       {business.websiteTemplate === "BAKERY" && <section className="od-group" aria-labelledby="od-bakery"><h2 id="od-bakery">Bakery shop</h2><p>Products, delivery, and customer orders</p><Tool href={`/products${query}`} title="Products" description="Set prices, stock, and photos from your website." /><Tool href={`/orders/settings${query}`} title="Delivery settings" description="Set ZIP-code zones, approximate distances, and delivery fees." /><Tool href={`/orders${query}`} title="Customer orders" description="See purchases and update preparation and delivery progress." /></section>}
       <section className="od-group" aria-labelledby="od-website"><div className="od-group-heading"><span className="od-icon" aria-hidden="true">▤</span><div><h2 id="od-website">Website</h2><p>Your online presence</p></div></div>
@@ -59,7 +68,9 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
         {crmAccess ? <><h3>Upcoming appointments</h3>{upcoming.length ? <ul>{upcoming.map(appointment => <li key={appointment.id}><Link href={`/calendar${query}&month=${appointment.appointment_date.toISOString().slice(0, 7)}`}>{appointment.customer.first_name} {appointment.customer.last_name} · {appointment.appointment_date.toISOString().slice(0, 10)} at {appointment.start_time.toISOString().slice(11, 16)} · {appointment.appointment_services.map(s => s.service_name_at_booking).join(", ")} · {appointment.location.name}</Link></li>)}</ul> : <p>No upcoming appointments. Share your website's booking link after completing the booking setup.</p>}<p className="od-footnote">Appointment times use your business's entered local time.</p><Tool href={`/calendar${query}`} title="Appointment calendar" description="See appointments and choose a customer to schedule." /><Tool href={`/calendar/locations${query}`} title="Business locations" description="Add the places where customers attend appointments." /><Tool href={`/calendar/services${query}`} title="Bookable services" description="Manage the services customers can book." /><Tool href={`/calendar/hours${query}`} title="Business hours & staff" description="Set opening hours and staff availability." /></> : <p className="od-locked">Scheduling requires an active Website + standard CRM or Managed service plan.</p>}
       </section>
       <section className="od-group" aria-labelledby="od-account"><div className="od-group-heading"><span className="od-icon" aria-hidden="true">≡</span><div><h2 id="od-account">Account & support</h2><p>{subscription ? DEMO_PLANS[subscription.plan].label : "Existing workspace access"}</p></div></div>
-        <Tool href={`/subscription${query}`} title="Demo subscription" description="Review your plan, access, and simulated payment history." />{subscription?.plan === "MANAGED" && websiteAccess ? <Tool href={`/managed-service${query}`} title="Managed content changes" description="Ask your developer for updates and follow progress." /> : <p className="od-locked">Managed content requests are included with an active Managed service plan.</p>}<p className="od-footnote">Demo billing only. No real charges.</p>
+        <Tool href={`/change-requests${query}`} title="Messages" description="Read your support inquiries and developer replies." />
+        <Tool href="/notifications" title="Notifications" description="Read developer replies and open your conversations." />
+        <Tool href={`/subscription${query}`} title={planName} description="Review your subscription, access, and billing history." />{subscription?.plan === "MANAGED" && websiteAccess ? <Tool href={`/managed-service${query}`} title="Managed content changes" description="Ask your developer for updates and follow progress." /> : <p className="od-locked">Managed content requests are included with an active Managed service plan.</p>}
       </section>
     </div>
   </main></OwnerWorkspace>;

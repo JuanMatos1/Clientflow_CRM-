@@ -30,7 +30,8 @@ import LoginForm from "./login-form";
  * LOCAL_TEST_PASSWORD: Intentionally public synthetic password for the local test identities; not a
  * production credential.
  */
-import { LOCAL_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD } from "../../../../packages/auth/src/test-accounts";
+import { LOCAL_TEST_ACCOUNTS, LOCAL_WEBSITE_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD } from "../../../../packages/auth/src/test-accounts";
+import { WEBSITE_TEMPLATES } from "../../../../packages/domain/src/website-templates";
 import { isLocalOwnerSignupEnabled } from "../../../../packages/domain/src/index";
 /*
  * Server entry for /login. Existing sessions go to activation, the developer dashboard, or the owner portal.
@@ -44,5 +45,6 @@ export default async function LoginPage() {
     developer: { email: LOCAL_TEST_ACCOUNTS.developer.email, password: LOCAL_TEST_PASSWORD },
     owner: { email: LOCAL_TEST_ACCOUNTS.owner.email, password: LOCAL_TEST_PASSWORD },
   } : undefined;
-  return <LoginForm testAccounts={testAccounts} allowDemoSignup={isLocalOwnerSignupEnabled()} />;
+  const websiteTestAccounts = process.env.NODE_ENV === "development" ? LOCAL_WEBSITE_TEST_ACCOUNTS.map(account => ({ email: account.email, password: LOCAL_TEST_PASSWORD, label: WEBSITE_TEMPLATES[account.template].name })) : undefined;
+  return <LoginForm testAccounts={testAccounts} websiteTestAccounts={websiteTestAccounts} allowDemoSignup={isLocalOwnerSignupEnabled()} />;
 }

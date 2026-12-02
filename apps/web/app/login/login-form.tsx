@@ -33,13 +33,15 @@ type TestAccount = { email: string; password: string };
  * Browser form for choosing Developer or Business owner and entering credentials. Submits JSON to
  * /api/auth/login, displays errors, and navigates to the server-selected destination.
  */
-export default function LoginForm({ testAccounts, allowDemoSignup = false }: { testAccounts?: Record<AccountType, TestAccount>; allowDemoSignup?: boolean }) {
+export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemoSignup = false }: { testAccounts?: Record<AccountType, TestAccount>; websiteTestAccounts?: (TestAccount & { label: string })[]; allowDemoSignup?: boolean }) {
   const router = useRouter();
   const [accountType, setAccountType] = useState<AccountType>("developer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exampleEmail, setExampleEmail] = useState(websiteTestAccounts?.[0]?.email ?? testAccounts?.owner.email ?? "");
+  const selectedTestAccount = accountType === "owner" ? websiteTestAccounts?.find(account => account.email === exampleEmail) ?? testAccounts?.owner : testAccounts?.developer;
 
   /*
    * Prevents the default login form submission, sends credentials to the login API, and navigates only after
@@ -135,9 +137,16 @@ export default function LoginForm({ testAccounts, allowDemoSignup = false }: { t
           </div>
           {testAccounts && <div className="mb-6 space-y-2 rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm">
             <p className="font-semibold text-indigo-950">Try a test account</p>
-            <p className="text-xs text-slate-600">{testAccounts[accountType].email}</p>
-            <p className="font-mono text-xs text-slate-600">{testAccounts[accountType].password}</p>
-            <button type="button" disabled={busy} onClick={() => { setEmail(testAccounts[accountType].email); setPassword(testAccounts[accountType].password); setError(null); }}
+            {accountType === "owner" && websiteTestAccounts && <label className="block text-xs font-medium">
+              Example website
+              <select aria-label="Example website" className="mt-2 block w-full rounded-lg border border-indigo-200 bg-white p-2" disabled={busy} value={exampleEmail}
+                onChange={event => { setExampleEmail(event.target.value); setEmail(""); setPassword(""); setError(null); }}>
+                {websiteTestAccounts.map(account => <option key={account.email} value={account.email}>{account.label}</option>)}
+              </select>
+            </label>}
+            <p className="text-xs text-slate-600">{selectedTestAccount?.email}</p>
+            <p className="font-mono text-xs text-slate-600">{selectedTestAccount?.password}</p>
+            <button type="button" disabled={busy} onClick={() => { if (selectedTestAccount) { setEmail(selectedTestAccount.email); setPassword(selectedTestAccount.password); setError(null); } }}
               className="font-semibold text-indigo-700 underline">Use test {accountType === "developer" ? "developer" : "business owner"}</button>
           </div>}
           <form onSubmit={submit} className="space-y-5">

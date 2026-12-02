@@ -21,8 +21,9 @@ It verifies these transitions in order:
 3. Upgrade to CRM restores the saved records and public booking; renewal extends
    the paid-through date by a calendar month.
 4. Simulated failure blocks paid access; successful recovery to Managed restores it.
-5. Cancellation blocks paid access while the published website, customer, note,
-   and appointment remain unchanged. A granted developer can still edit.
+5. Cancellation preserves access through the paid period, then blocks paid
+   access at expiry while the published website, customer, note, and appointment
+   remain unchanged. A granted developer can still edit.
 6. Recovery to Standard preserves the original website-content limits and denies CRM.
 7. Expiry at the paid-through instant denies paid access; recovery starts a new
    period. Month-end arithmetic includes February and leap-year cases.
@@ -43,20 +44,27 @@ To enroll the existing local preview websites explicitly, run
 database on port 15432 and the fixed test developer's explicit business grants.
 It skips already enrolled businesses, preserving subsequent plan/status changes.
 Add `--list` to inspect the preview records without changing them. The fixed
-Sample business uses CRM; the other preview records cycle through the three
+The template-branded local test business uses CRM; the other preview records cycle through the three
 services. No website content, credentials, or CRM records are rewritten.
 
 1. Run `pnpm dev`. Local startup applies the additive migration. Sign in as an
    owner and open **Demo subscription** from the session header. An existing
    business shows **Legacy demo access**; leave it unenrolled to retain prior access.
 2. For a fresh demo, sign up using a unique test email. Choose Standard and submit;
-   checkout shows **PENDING**. Select **Simulate successful payment / renewal**.
+   checkout shows **PENDING**. Select **Continue demo checkout**, review the
+   amount, then **Confirm demo action**.
 3. Open the owner workspace. Editing works, while Customers/Appointments links
    are absent. A saved CRM URL is denied by the server.
 4. Return to Demo subscription, select Website + standard CRM, and simulate a
    successful payment. Open the workspace to use CRM.
 5. Simulate failed payment, successful recovery, and cancellation. Confirm each
    result in history and confirm a previously published public website still opens.
+6. Verify payment attempts appear in **Demo billing history**, with separate
+   failed and successful outcomes. Verify billing simulations do not create
+   inbox alerts. The records never represent real charges.
+7. Schedule cancellation, verify the displayed access-end date, then resume
+   renewal before expiry. Confirm resumption preserves the paid-through date
+   and creates no additional payment attempt. Renewals require manual demo payment.
 
 No recovery procedure edits billing tables manually: use a successful simulated
 payment with the desired service. If an action returns a version conflict,
