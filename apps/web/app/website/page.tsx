@@ -19,7 +19,7 @@ import { currentUserId } from "../../../../packages/auth/src/index";
  * listOwnerWebsites: Returns only configured businesses for which the current user has an active OWNER
  * membership; used for the owner website switch links. Defined in packages/domain/src/websites.ts.
  */
-import { getOwnerWebsite, listOwnerWebsites } from "../../../../packages/domain/src/index";
+import { getBakeryCatalog, getOwnerWebsite, listOwnerWebsites } from "../../../../packages/domain/src/index";
 /*
  * Import connection: ../../../../packages/domain/src/errors -> packages/domain/src/errors.ts.
  * DomainError: Deliberate safe domain failure carrying an allowed public code/message.
@@ -47,6 +47,7 @@ import Link from "../../components/app-link";
  * Combines public business fields with saved content or template defaults and includes ContactForm.
  */
 import { BusinessWebsite } from "../../components/business-sites/business-website";
+import { BakeryWebsitePreview } from "../../components/bakery-website-preview";
 import { ownerWorkspaceHref } from "../../../../packages/domain/src/subscription-access";
 import { OwnerWorkspace } from "../../components/owner-workspace";
 
@@ -71,6 +72,7 @@ export default async function OwnerWebsitePage({ searchParams }: { searchParams:
   });
   // The selector contains only websites for which this user is an active owner.
   const selectable = (await listOwnerWebsites(userId)).filter(business => business.id !== site.id);
+  const bakeryCatalog = site.websiteTemplate === "BAKERY" ? await getBakeryCatalog(site.id) : null;
   return <OwnerWorkspace business={site} active="preview">
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-12">
     <Link href={ownerWorkspaceHref(site)} className="text-sm text-indigo-700 underline">Back to owner dashboard</Link>
@@ -80,12 +82,12 @@ export default async function OwnerWebsitePage({ searchParams }: { searchParams:
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={`/businesses/${site.id}/website`} className="rounded-xl border border-indigo-700 px-5 py-3 text-sm font-semibold text-indigo-700">Edit website</Link>
-        <a href={`/sites/${site.id}`} target="_blank" rel="noreferrer" className="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">Open website</a>
       </div>
     </header>
     {selectable.length > 0 && <nav aria-label="Your business websites" className="flex flex-wrap gap-4"><span className="text-sm font-semibold">Switch website:</span>{selectable.map(business => <Link key={business.id} href={`/website?businessId=${encodeURIComponent(business.id)}`} className="text-sm text-indigo-700 underline">{business.name}</Link>)}</nav>}
     <aside className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5"><h2 className="font-semibold text-indigo-950">Customize your website</h2><p className="mt-2 text-sm text-indigo-900">Use Edit website to update your public details, text, visual style, sections, and images. Contact the Clientflow team for changes beyond the available controls.</p></aside>
-    <section aria-label="Published website preview" className="overflow-hidden rounded-2xl border border-slate-200"><BusinessWebsite preview site={{ ...site, websiteTemplate: site.websiteTemplate! }} /></section>
+    <section aria-label="Website preview" className="overflow-hidden rounded-2xl border border-slate-200"><BusinessWebsite preview catalogPreview={site.websiteTemplate === "BAKERY"} site={{ ...site, websiteTemplate: site.websiteTemplate! }} /></section>
+    {bakeryCatalog && <BakeryWebsitePreview businessId={site.id} catalog={bakeryCatalog} />}
     </main>
   </OwnerWorkspace>;
 }

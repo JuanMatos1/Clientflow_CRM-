@@ -9,7 +9,7 @@
  * prisma: Shared database client from packages/db; queries reach PostgreSQL or the configured embedded test
  * database. Defined in packages/db/src/client.ts.
  */
-import { prisma } from "@project/db";
+import { prisma, type Prisma } from "@project/db";
 /*
  * Import connection: @project/auth/password -> packages/auth/src/password.ts.
  * hashPassword: Creates a random salt and derives a scrypt key. Returns a stored hash format, never the
@@ -128,6 +128,35 @@ export async function ensureLocalTestAccounts(email: string) {
   });
 }
 
+async function seedBakeryExamples(tx: Prisma.TransactionClient, businessId: string) {
+  const products = [
+    { id: "local-bakery-croissant", name: "Butter Croissant", description: "Flaky layers with a golden, buttery finish.", priceCents: 450, stock: 18, sectionName: "Breakfast", displayOrder: 10, photoRef: "sample-images/bakery/croissant.svg" },
+    { id: "local-bakery-avocado-toast", name: "Garden Avocado Toast", description: "Sourdough toast, ripe avocado, herbs, and citrus.", priceCents: 950, stock: 12, sectionName: "Breakfast", displayOrder: 20, photoRef: "sample-images/bakery/avocado-toast.svg" },
+    { id: "local-bakery-cinnamon-roll", name: "Cinnamon Roll", description: "Soft spiral pastry with vanilla glaze.", priceCents: 625, stock: 16, sectionName: "Pastries", displayOrder: 30, photoRef: "sample-images/bakery/cinnamon-roll.svg" },
+    { id: "local-bakery-cookies", name: "Chocolate Chip Cookies", description: "Fresh-baked cookies with chocolate chunks.", priceCents: 525, stock: 24, sectionName: "Pastries", displayOrder: 40, photoRef: "sample-images/bakery/cookies.svg" },
+    { id: "local-bakery-birthday-cake", name: "Celebration Cake", description: "Vanilla sponge, berries, and whipped frosting.", priceCents: 3600, stock: 6, sectionName: "Cakes", displayOrder: 50, photoRef: "sample-images/bakery/cake.svg" },
+    { id: "local-bakery-cupcakes", name: "Vanilla Cupcakes", description: "Six soft cupcakes finished with pastel frosting.", priceCents: 1800, stock: 10, sectionName: "Cakes", displayOrder: 60, photoRef: "sample-images/bakery/cupcakes.svg" },
+  ];
+  for (const product of products) {
+    const { id, ...data } = product;
+    await tx.bakeryProduct.upsert({
+      where: { id },
+      update: { businessId, ...data, active: true },
+      create: { id, businessId, ...data, active: true },
+    });
+  }
+  await tx.bakeryDelivery.upsert({
+    where: { businessId },
+    update: {},
+    create: {
+      businessId,
+      preparationMinutes: 20,
+      speedMph: 20,
+      zones: [{ label: "Local delivery", zipCodes: ["10001", "10002", "10003"], miles: 4, feeCents: 300, active: true }],
+    },
+  });
+}
+
 async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOUNTS[number]) {
   const passwordHash = await hashPassword(LOCAL_TEST_PASSWORD);
   const { template, ...identity } = account;
@@ -137,7 +166,10 @@ async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOU
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${account.id} FOR UPDATE`;
     // Preserve the chosen example and every owner-created website on subsequent logins.
     const existing = await tx.business.findFirst({ where: { websiteTemplate: template, employees: { some: { user_id: account.id, role: "OWNER", is_active: true } } }, orderBy: { created_at: "asc" } });
-    if (existing) return null;
+    if (existing) {
+      if (template === "BAKERY") await seedBakeryExamples(tx, existing.id);
+      return null;
+    }
     // Reuse only branded synthetic examples already granted to the local developer.
     const candidates = await tx.business.findMany({ where: { name: sample.name, websiteTemplate: template,
       developerAccess: { some: { developerId: LOCAL_TEST_ACCOUNTS.developer.id } },
@@ -154,6 +186,7 @@ async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOU
       phone_number: sample.phone, role: "OWNER", hire_date: new Date(),
     } });
     await tx.developerBusinessAccess.createMany({ data: [LOCAL_TEST_ACCOUNTS.developer, LOCAL_TEST_ACCOUNTS.teammate].map(developer => ({ developerId: developer.id, businessId: business.id })), skipDuplicates: true });
+    if (template === "BAKERY") await seedBakeryExamples(tx, business.id);
     if (restored) return null;
     await createPendingDemoSubscription(tx, business.id, LOCAL_TEST_ACCOUNTS.developer.id, "CRM");
     return business.id;

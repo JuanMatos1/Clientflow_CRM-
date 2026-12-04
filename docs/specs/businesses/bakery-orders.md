@@ -1,7 +1,7 @@
 ---
 type: feature
 ---
-# Customers order bakery products and owners manage delivery progress
+# Customers order bakery products and owners manage delivery or pickup progress
 
 ## Why
 
@@ -28,6 +28,22 @@ upcoming online appointments directly on their dashboard.
   `docs/runbooks/project-walkthrough.md`: isolation checks and showcase drill.
 
 ## Behavior
+
+### Public See our products section
+
+- A bakery public website includes a clearly labeled `See our products` entry
+  in the navigation and primary product action.
+- In live public mode, `See our products` opens `/sites/<businessId>/shop`.
+- In editor preview mode, the action is disabled from navigating. In the
+  authenticated owner website preview, it scrolls to the owner's catalog
+  displayed on the same page. The preview supports an interactive in-memory
+  cart, fulfillment choice, required contact fields, ZIP-based delivery
+  estimates using the bakery's saved delivery settings, simulated checkout,
+  unique demo order number, and status progression. It may read a delivery
+  estimate, but never calls the checkout API, creates a database order, or
+  changes product stock.
+- The public catalog remains available for anonymous customers. It shows
+  owner-created sections, product photos, names, descriptions, prices, and stock.
 
 ### Booking visibility
 
@@ -71,9 +87,10 @@ upcoming online appointments directly on their dashboard.
   (5-60 miles/hour), and delivery zones. Each zone has a label, exact supported
   US ZIP codes, approximate distance from the bakery (0-50 miles), and a fixed
   delivery fee (0-$100). One ZIP code belongs to at most one active zone.
-- Checkout collects a delivery name, email, phone, street address, city, state,
-  and ZIP code. The server matches the ZIP to an active zone. Unsupported ZIPs
-  prevent checkout and show an explanation before payment simulation.
+- Delivery checkout collects a customer's name, email, phone, street address,
+  city, state, and ZIP code. The server matches the ZIP to an active zone.
+  Unsupported ZIPs prevent checkout and show an explanation before payment
+  simulation.
 - Before checkout the customer sees approximate zone distance, fee, and an
   estimated arrival window. The lower bound is preparation minutes plus
   distance divided by configured speed, rounded up to minutes; the upper bound
@@ -83,6 +100,20 @@ upcoming online appointments directly on their dashboard.
   traffic, road routing, and GPS are not claimed. Settings explain this model.
 - The accepted address, delivery settings, fee, and arrival window are saved
   with the order. Later settings edits do not rewrite an existing estimate.
+
+### Fulfillment choice
+
+- At checkout, the customer chooses one of `Delivery` or `Pickup`.
+- Both choices collect the customer's full name, email, and phone number.
+  Delivery additionally asks for street address, city, state, and ZIP code;
+  pickup does not request or require a customer address.
+- Pickup checkout does not require a delivery zone match or display a delivery
+  estimate. It displays a `$0.00` pickup fee and the bakery's published pickup
+  address and opening hours when available.
+- The server requires `fulfillment: "DELIVERY"` or `fulfillment: "PICKUP"`.
+  Delivery requires a complete address, valid active ZIP quote, and matching
+  browser-supplied fee. Pickup requires only contact details, no zone, and
+  stores a zero delivery fee.
 
 ### Cart and simulated checkout
 
@@ -113,8 +144,9 @@ upcoming online appointments directly on their dashboard.
 - Owners see their business's orders in the admin panel, newest first, with
   status filters, order number, creation time, items, total, contact/address,
   approximate distance, and original arrival window.
-- Owners update status through Received -> Working on it -> On the way for
-  delivery. These labels map to RECEIVED, WORKING_ON_IT, and OUT_FOR_DELIVERY.
+- Owners update delivery status through Received -> Working on it -> On the way.
+  For pickup orders, the final label is Ready for pickup. These labels map to
+  RECEIVED, WORKING_ON_IT, OUT_FOR_DELIVERY, and READY_FOR_PICKUP.
   Skipped, backward, and stale updates are rejected; a repeated current-state
   update is a no-op. Each actual change and its timestamp are transactional.
 - Successful checkout gives the customer a private tracking link. The page
@@ -173,6 +205,9 @@ upcoming online appointments directly on their dashboard.
 | Customer selects a declined demo payment | No order or stock change; cart remains available |
 | Browser retries the same successful checkout | Same order is returned with one stock decrement |
 | Address ZIP has no active delivery zone | Checkout explains that delivery is unavailable |
+| Customer chooses Pickup and has no delivery zone | Pickup asks only for contact details, succeeds with a $0.00 delivery fee, and does not require an address |
+| Pickup order advances to Ready for pickup | Owner sees the final pickup control; customer timeline stops at Ready for pickup |
+| Delivery order advances to On the way | Customer timeline and owner status use the delivery final label |
 | Owner moves Received directly to On the way for delivery | Rejected; status and history remain unchanged |
 | Owner changes Working on it to On the way for delivery | Customer tracking reflects the change within 15 seconds or on refresh |
 | Another owner submits a product ID or order ID | 404; no foreign data or changes |
@@ -184,6 +219,10 @@ upcoming online appointments directly on their dashboard.
   validation, published-photo ownership, price/stock tampering, concurrent
   last-unit checkout, idempotent retries, declined payment, delivery calculation,
   snapshots, legal/stale status transitions, and minimal token-protected reads.
+- In the authenticated bakery owner preview, add a product, request a real
+  delivery estimate, complete a demo-only checkout, and advance its status.
+  Repeat with pickup and verify the `$0.00` fee and `Ready for pickup` status;
+  neither preview checkout may create an order or decrement stock.
 - On an isolated development instance, book a salon/barbershop appointment as
   a visitor and verify the selected owner's dashboard and calendar show it.
 - As a bakery owner, publish a product photo, add a priced product and delivery
@@ -191,6 +230,8 @@ upcoming online appointments directly on their dashboard.
   fee/estimate, successful and declined checkout, and no duplicate on retry.
 - Keep customer tracking and the owner order page open separately; advance
   through all three statuses and confirm the customer's timeline updates.
+  Repeat once for Pickup and verify the final state is Ready for pickup, with
+  no delivery fee or unsupported-ZIP requirement.
 - Copy the confirmation's order number, reopen Order status from the bakery
   website without its private fragment, and search with that number. Verify the
   same receipt and progress, lowercase/whitespace normalization, unknown-number

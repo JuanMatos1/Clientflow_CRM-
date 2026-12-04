@@ -319,6 +319,7 @@ model BakeryProduct {
   stock Int
   active Boolean @default(true)
   displayOrder Int @default(0)
+  sectionName String @default("Miscellaneous")
   photoRef String @default("")
   updatedAt DateTime @updatedAt
   @@index([businessId, active, displayOrder])

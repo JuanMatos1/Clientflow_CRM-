@@ -8,24 +8,24 @@ beforeAll(async () => {
   await db.prisma.user.createMany({ data: [{ id: "bakery-owner" }, { id: "bakery-stranger" }, { id: "bakery-staff" }, { id: "bakery-activation", mustChangePassword: true }] });
 }, 30000);
 afterAll(async () => { await db?.prisma.$disconnect(); });
-const productInput = { name: "Bread", description: "Fresh demo bread", priceCents: 500, stock: 3, active: true, displayOrder: 0, photoRef: "" };
+const productInput = { name: "Bread", description: "Fresh demo bread", priceCents: 500, stock: 3, active: true, displayOrder: 0, sectionName: "Breakfast", photoRef: "" };
 const deliveryInput = { preparationMinutes: 20, speedMph: 20, zones: [{ label: "Local", zipCodes: ["10001"], miles: 4, feeCents: 300, active: true }] };
 async function fixture() {
   const id = randomUUID();
-  await db.prisma.business.create({ data: { id, name: "Demo bakery", description: "Test", business_type: "BAKERY", websiteTemplate: "BAKERY", phone_number: "2125550100", email: `${id}@example.test`,
+  await db.prisma.business.create({ data: { id, name: "Demo bakery", description: "Test", publicAddress: "1 Example Street", openingHours: "Mon-Sat, 8am-5pm", business_type: "BAKERY", websiteTemplate: "BAKERY", phone_number: "2125550100", email: `${id}@example.test`,
     demoSubscription: { create: { plan: "STANDARD", status: "CANCELED" } },
     employees: { create: ["bakery-owner", "bakery-staff", "bakery-activation"].map(user => ({ user_id: user, role: user === "bakery-staff" ? "STAFF" : "OWNER", first_name: "Demo", last_name: "Owner", email: `${user}@example.test`, phone_number: "2125550100", hire_date: new Date() })) },
   } });
   const product = await api.saveBakeryProduct("bakery-owner", id, productInput);
   await api.saveBakeryDelivery("bakery-owner", id, deliveryInput);
-  const payload = { attemptKey: randomUUID(), trackingToken: randomBytes(32).toString("hex"), items: [{ productId: product.id, quantity: 2, priceCents: 500 }], expectedDeliveryFeeCents: 300, payment: "SUCCESS", customer: { name: "Customer", email: `${randomUUID()}@example.test`, phone: "2125550111", street: "1 Example Street", city: "Demo City", state: "NY", zip: "10001" } };
+  const payload = { attemptKey: randomUUID(), trackingToken: randomBytes(32).toString("hex"), items: [{ productId: product.id, quantity: 2, priceCents: 500 }], fulfillment: "DELIVERY" as const, expectedDeliveryFeeCents: 300, payment: "SUCCESS", customer: { name: "Customer", email: `${randomUUID()}@example.test`, phone: "2125550111", street: "1 Example Street", city: "Demo City", state: "NY", zip: "10001" } };
   return { id, product, payload };
 }
 describe("bakery orders", () => {
   it("allows owners on inactive subscriptions to maintain the catalog and returns only public product fields", async () => {
     const { id, product } = await fixture();
     const catalog = await api.getBakeryCatalog(id);
-    expect(catalog).toMatchObject({ name: "Demo bakery", deliveryAvailable: true, products: [{ id: product.id, priceCents: 500, stock: 3, imageUrl: null }] });
+    expect(catalog).toMatchObject({ name: "Demo bakery", publicAddress: "1 Example Street", openingHours: "Mon-Sat, 8am-5pm", deliveryAvailable: true, products: [{ id: product.id, priceCents: 500, stock: 3, sectionName: "Breakfast", imageUrl: null }] });
     expect(JSON.stringify(catalog)).not.toMatch(/photoRef|employees|customer|Subscription/);
     await api.saveBakeryProduct("bakery-owner", id, { ...productInput, id: product.id, active: false });
     expect((await api.getBakeryCatalog(id)).products).toHaveLength(0);
@@ -42,6 +42,28 @@ describe("bakery orders", () => {
     const order = await api.checkoutBakery(id, payload);
     await expect(api.updateBakeryStatus("bakery-stranger", id, { orderId: order.orderId, version: 0, status: "WORKING_ON_IT" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(api.updateBakeryStatus("bakery-owner", other.id, { orderId: order.orderId, version: 0, status: "WORKING_ON_IT" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+  it("groups exact trimmed section names and moves products between sections", async () => {
+    const { id, product } = await fixture();
+    const second = await api.saveBakeryProduct("bakery-owner", id, {
+      ...productInput, name: "Coffee", sectionName: "  Breakfast  ",
+    });
+    await api.saveBakeryProduct("bakery-owner", id, {
+      ...productInput, id: product.id, sectionName: "Breakfast",
+    });
+    const catalog = await api.getBakeryCatalog(id);
+    expect(catalog.products.map(item => item.sectionName)).toEqual(["Breakfast", "Breakfast"]);
+    await api.saveBakeryProduct("bakery-owner", id, {
+      ...productInput, id: second.id, name: "Coffee", sectionName: "Beverages",
+    });
+    expect((await api.getBakeryCatalog(id)).products.map(item => ({ name: item.name, sectionName: item.sectionName })))
+      .toEqual([
+        { name: "Bread", sectionName: "Breakfast" },
+        { name: "Coffee", sectionName: "Beverages" },
+      ]);
+    await expect(api.saveBakeryProduct("bakery-owner", id, {
+      ...productInput, sectionName: "",
+    })).rejects.toThrow();
   });
   it.each([{ priceCents: 0 }, { priceCents: 1000001 }, { stock: -1 }, { stock: 1.5 }, { name: " " }, { active: "true" }])("rejects invalid product %j", async patch => {
     const { id } = await fixture();
@@ -148,6 +170,28 @@ describe("bakery orders", () => {
     expect((await api.listBakeryOrders("bakery-owner", id, "OUT_FOR_DELIVERY")).orders).toHaveLength(1);
     expect((await api.listBakeryOrders("bakery-owner", id, "RECEIVED")).orders).toHaveLength(0);
     expect((await db.prisma.bakeryOrderEvent.findMany({ where: { orderId: result.orderId, actorId: "bakery-owner" } }))).toHaveLength(2);
+  });
+  it("supports pickup orders and marks them ready for pickup", async () => {
+    const { id, payload } = await fixture();
+    const pickupToken = randomBytes(32).toString("hex");
+    const { street: _street, city: _city, state: _state, zip: _zip, ...pickupCustomer } = payload.customer;
+    expect(() => api.BakeryCheckoutInput.parse({ ...payload, customer: pickupCustomer })).toThrow();
+    const pickup = await api.checkoutBakery(id, {
+      ...payload,
+      attemptKey: randomUUID(),
+      trackingToken: pickupToken,
+      customer: pickupCustomer,
+      fulfillment: "PICKUP",
+      expectedDeliveryFeeCents: 0,
+    });
+    const savedOrder = await db.prisma.bakeryOrder.findFirstOrThrow({ where: { id: pickup.orderId } });
+    expect(savedOrder.customer).toEqual(pickupCustomer);
+    await api.updateBakeryStatus("bakery-owner", id, { orderId: pickup.orderId, version: 0, status: "WORKING_ON_IT" });
+    await api.updateBakeryStatus("bakery-owner", id, { orderId: pickup.orderId, version: 1, status: "READY_FOR_PICKUP" });
+    await expect(api.updateBakeryStatus("bakery-owner", id, { orderId: pickup.orderId, version: 2, status: "OUT_FOR_DELIVERY" })).rejects.toMatchObject({ code: "CONFLICT" });
+    const tracking = await api.trackBakeryOrder(id, pickupToken);
+    expect(tracking.delivery).toMatchObject({ fulfillment: "PICKUP", feeCents: 0 });
+    expect(tracking.status).toBe("READY_FOR_PICKUP");
   });
   it("shows a genuine public booking in only its owner's upcoming appointments", async () => {
     const { id } = await fixture();

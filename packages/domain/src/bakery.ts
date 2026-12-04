@@ -4,6 +4,7 @@ import { domainDatabase as db, type Prisma } from "./queries/membership";
 import { DomainError, apiError } from "./errors";
 import { websiteImageUrl } from "./website-content";
 import { crmEntitlementWhere } from "./subscription-access";
+import { downloadAttachment } from "@project/services";
 
 const id = z.string().trim().min(1).max(100);
 const cents = z.number().int().min(1).max(1_000_000);
@@ -11,7 +12,8 @@ export const BakeryProductInput = z.object({
   id: id.optional(), name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000), priceCents: cents,
   stock: z.number().int().min(0).max(100000), active: z.boolean(),
-  displayOrder: z.number().int().min(0).max(100000), photoRef: z.string().max(500),
+  displayOrder: z.number().int().min(0).max(100000),
+  sectionName: z.string().trim().min(1).max(60), photoRef: z.string().max(500),
 }).strict();
 export const BakeryDeliveryInput = z.object({
   preparationMinutes: z.number().int().min(0).max(240), speedMph: z.number().int().min(5).max(60),
@@ -29,15 +31,25 @@ export const BakeryCartInput = z.array(z.object({ productId: id, quantity: z.num
 export const BakeryCheckoutInput = z.object({
   attemptKey: z.string().uuid(), trackingToken: z.string().regex(/^[a-f0-9]{64}$/),
   items: BakeryCartInput, expectedDeliveryFeeCents: z.number().int().min(0).max(10000),
+  fulfillment: z.enum(["DELIVERY", "PICKUP"]),
   payment: z.enum(["SUCCESS", "DECLINED"]),
   customer: z.object({
     name: z.string().trim().min(1).max(120), email: z.string().trim().toLowerCase().email().max(254),
-    phone: z.string().trim().min(7).max(30), street: z.string().trim().min(1).max(250),
-    city: z.string().trim().min(1).max(100), state: z.string().trim().regex(/^[A-Za-z]{2}$/), zip: z.string().regex(/^\d{5}$/),
+    phone: z.string().trim().min(7).max(30), street: z.string().trim().min(1).max(250).optional(),
+    city: z.string().trim().min(1).max(100).optional(), state: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(), zip: z.string().regex(/^\d{5}$/).optional(),
   }).strict(),
-}).strict();
+}).strict().superRefine((value, ctx) => {
+  if (value.fulfillment !== "DELIVERY") return;
+  for (const field of ["street", "city", "state", "zip"] as const) {
+    if (!value.customer[field]) ctx.addIssue({
+      code: "custom",
+      path: ["customer", field],
+      message: `Enter ${field === "street" ? "a street address" : field === "zip" ? "a ZIP code" : `a ${field}` } for delivery.`,
+    });
+  }
+});
 export const BakeryStatusInput = z.object({
-  orderId: id, version: z.number().int().min(0), status: z.enum(["RECEIVED", "WORKING_ON_IT", "OUT_FOR_DELIVERY"]),
+  orderId: id, version: z.number().int().min(0), status: z.enum(["RECEIVED", "WORKING_ON_IT", "OUT_FOR_DELIVERY", "READY_FOR_PICKUP"]),
 }).strict();
 export type BakeryDeliveryData = z.infer<typeof BakeryDeliveryInput>;
 export type BakeryCheckoutData = z.infer<typeof BakeryCheckoutInput>;
@@ -84,7 +96,9 @@ export async function saveBakeryProduct(userId: string, businessId: string, inpu
   const value = BakeryProductInput.parse(input);
   return db.$transaction(async tx => {
     await lock(tx, businessId); await owner(tx, userId, businessId);
-    if (value.photoRef && !(await photos(tx, businessId)).some(x => x.ref === value.photoRef)) throw new DomainError("CONFLICT", "Choose a photo already published on this website.");
+    const directProductPhoto = value.photoRef.startsWith(`bakery-products/${businessId}/`);
+    const sampleProductPhoto = value.photoRef.startsWith("sample-images/bakery/");
+    if (value.photoRef && !directProductPhoto && !sampleProductPhoto && !(await photos(tx, businessId)).some(x => x.ref === value.photoRef)) throw new DomainError("CONFLICT", "Choose a photo already published on this website.");
     const { id: productId, ...data } = value;
     if (productId) {
       if (!await tx.bakeryProduct.findFirst({ where: { id: productId, businessId } })) throw missing();
@@ -102,14 +116,30 @@ export async function saveBakeryDelivery(userId: string, businessId: string, inp
 }
 export async function getBakeryCatalog(businessId: string) {
   return db.$transaction(async tx => {
-    const business = await tx.business.findFirst({ where: { id: businessId, websiteTemplate: "BAKERY" }, select: { name: true } });
+    const business = await tx.business.findFirst({ where: { id: businessId, websiteTemplate: "BAKERY" }, select: { name: true, publicAddress: true, openingHours: true } });
     if (!business) throw missing();
     const images = await photos(tx, businessId);
     const products = await tx.bakeryProduct.findMany({ where: { businessId, active: true }, orderBy: [{ displayOrder: "asc" }, { id: "asc" }] });
     const settings = await tx.bakeryDelivery.findUnique({ where: { businessId } });
-    return { name: business.name, products: products.map(p => ({ id: p.id, name: p.name, description: p.description, priceCents: p.priceCents, stock: p.stock, imageUrl: images.find(x => x.ref === p.photoRef)?.url ?? null })),
+    return { name: business.name, publicAddress: business.publicAddress, openingHours: business.openingHours, products: products.map(p => {
+      const directImageUrl = p.photoRef.startsWith("sample-images/bakery/")
+        ? `/${p.photoRef}`
+        : p.photoRef.startsWith(`bakery-products/${businessId}/`)
+        ? `/api/sites/${encodeURIComponent(businessId)}/products/image?photo=${encodeURIComponent(p.photoRef)}`
+        : null;
+      return { id: p.id, name: p.name, description: p.description, priceCents: p.priceCents, stock: p.stock, sectionName: p.sectionName,
+        imageUrl: directImageUrl ?? images.find(x => x.ref === p.photoRef)?.url ?? null };
+    }),
       deliveryAvailable: !!settings && settingsValue(settings).zones.some(z => z.active) };
   });
+}
+export async function getBakeryProductImage(businessId: string, photoRef: string) {
+  if (!photoRef.startsWith(`bakery-products/${businessId}/`)) throw missing();
+  const product = await db.bakeryProduct.findFirst({ where: { businessId, active: true, photoRef } });
+  if (!product) throw missing();
+  const image = await downloadAttachment(photoRef);
+  if (!image) throw missing();
+  return image;
 }
 function settingsValue(settings: { preparationMinutes: number; speedMph: number; zones: unknown }) {
   return BakeryDeliveryInput.parse({ preparationMinutes: settings.preparationMinutes, speedMph: settings.speedMph, zones: settings.zones });
@@ -148,8 +178,38 @@ export async function checkoutBakery(businessId: string, input: unknown) {
       if (prior.requestHash !== requestHash) throw new DomainError("CONFLICT", "This checkout attempt has already been used. Review your cart.");
       return { orderId: prior.id, orderNumber: prior.orderNumber, trackingToken: value.trackingToken };
     }
-    const delivery = await quote(tx, businessId, value.customer.zip);
-    if (delivery.feeCents !== value.expectedDeliveryFeeCents) throw new DomainError("CONFLICT", "Delivery pricing changed. Request a new quote before checkout.");
+    let delivery: {
+      fulfillment: "DELIVERY" | "PICKUP";
+      label: string;
+      miles: number;
+      feeCents: number;
+      preparationMinutes: number;
+      speedMph: number;
+      minutesFrom: number;
+      minutesTo: number;
+    };
+    if (value.fulfillment === "PICKUP") {
+      if (value.expectedDeliveryFeeCents !== 0) throw new DomainError("CONFLICT", "Pickup orders cannot include a delivery fee.");
+      const settings = await tx.bakeryDelivery.findUnique({ where: { businessId } });
+      const preparationMinutes = settings?.preparationMinutes ?? 20;
+      const speedMph = settings?.speedMph ?? 20;
+      delivery = {
+        fulfillment: "PICKUP",
+        label: "Pickup",
+        miles: 0,
+        feeCents: 0,
+        preparationMinutes,
+        speedMph,
+        minutesFrom: preparationMinutes,
+        minutesTo: preparationMinutes + 15,
+      };
+    } else {
+      const deliveryZip = value.customer.zip;
+      if (!deliveryZip) throw new DomainError("CONFLICT", "Enter a ZIP code for delivery.");
+      const quoteValue = await quote(tx, businessId, deliveryZip);
+      if (quoteValue.feeCents !== value.expectedDeliveryFeeCents) throw new DomainError("CONFLICT", "Delivery pricing changed. Request a new quote before checkout.");
+      delivery = { fulfillment: "DELIVERY", ...quoteValue };
+    }
     const products = await tx.bakeryProduct.findMany({ where: { businessId, active: true, id: { in: value.items.map(x => x.productId) } } });
     const items = value.items.map(item => {
       const product = products.find(p => p.id === item.productId);
@@ -185,7 +245,9 @@ export async function updateBakeryStatus(userId: string, businessId: string, inp
     const order = await tx.bakeryOrder.findFirst({ where: { id: value.orderId, businessId } });
     if (!order) throw missing();
     if (order.status === value.status) return { ok: true };
-    const next: Record<string, string> = { RECEIVED: "WORKING_ON_IT", WORKING_ON_IT: "OUT_FOR_DELIVERY" };
+    const delivery = order.delivery as { fulfillment?: "DELIVERY" | "PICKUP" };
+    const finalStatus = delivery.fulfillment === "PICKUP" ? "READY_FOR_PICKUP" : "OUT_FOR_DELIVERY";
+    const next: Record<string, string> = { RECEIVED: "WORKING_ON_IT", WORKING_ON_IT: finalStatus };
     if (order.version !== value.version || next[order.status] !== value.status) throw new DomainError("CONFLICT", "Order progress changed or this step is unavailable. Refresh and try again.");
     await tx.bakeryOrder.update({ where: { id: order.id, businessId, version: value.version }, data: { status: value.status, version: { increment: 1 }, events: { create: { status: value.status, actorId: userId } } } });
     return { ok: true };
@@ -199,6 +261,7 @@ export async function trackBakeryOrder(businessId: string, token: string, orderN
     business: { websiteTemplate: "BAKERY" },
   }, select: {
     id: true, orderNumber: true, status: true, totalCents: true, subtotalCents: true, deliveryFeeCents: true, createdAt: true, arrivalFrom: true, arrivalTo: true,
+    delivery: true,
     items: { select: { name: true, quantity: true, priceCents: true } }, events: { orderBy: { createdAt: "asc" }, select: { status: true, createdAt: true } },
   } });
   if (!order) throw missing();

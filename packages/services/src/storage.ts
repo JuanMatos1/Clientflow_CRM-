@@ -101,6 +101,23 @@ export async function uploadWebsiteImage(
   return uploadAttachment(`${businessId}/website`, `${section}-${randomUUID()}.${extension}`, contentType, data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
 }
 
+export async function uploadBakeryProductImage(
+  businessId: string,
+  contentType: string,
+  data: Uint8Array,
+): Promise<string> {
+  const extension = websiteImageExtension(contentType, data);
+  if (!extension) throw new TypeError("Unsupported or invalid product image");
+  await BlobServiceClient.fromConnectionString(CONNECTION_STRING)
+    .getContainerClient(CONTAINER).createIfNotExists();
+  return uploadAttachment(
+    `bakery-products/${businessId}`,
+    `${randomUUID()}.${extension}`,
+    contentType,
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
+  );
+}
+
 /*
  * Downloads an image only through a validated website reference; missing blobs return null and storage errors
  * remain visible to the route for explicit error handling.

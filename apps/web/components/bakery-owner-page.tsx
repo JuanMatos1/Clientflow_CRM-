@@ -27,12 +27,12 @@ export async function BakeryOwnerPage({ searchParams, section }: { searchParams:
           const customer = order.customer as Record<string, string>, delivery = order.delivery as Record<string, string | number>;
           return <article className="shop-card" key={order.id} style={{ marginBottom: 20 }}><h2>Order {order.orderNumber ?? order.id}</h2><p><strong>{orderLabels[order.status]}</strong> · {order.createdAt.toLocaleString("en-US")}</p>
             <ul>{order.items.map(item => <li key={item.id}>{item.quantity} × {item.name} — {money(item.quantity * item.priceCents)}</li>)}</ul>
-            <p>Products {money(order.subtotalCents)} + delivery {money(order.deliveryFeeCents)} = <strong>{money(order.totalCents)}</strong></p>
+            <p>Products {money(order.subtotalCents)} + {delivery.fulfillment === "PICKUP" ? "pickup fee" : "delivery"} {money(order.deliveryFeeCents)} = <strong>{money(order.totalCents)}</strong></p>
             <p>Simulated payment successful. No real charge; taxes not calculated.</p>
-            <p>{customer.name} · {customer.email} · {customer.phone}<br />{customer.street}, {customer.city}, {customer.state} {customer.zip}</p>
+            <p>{customer.name} · {customer.email} · {customer.phone}<br />{delivery.fulfillment === "PICKUP" ? "Customer will collect this order at the bakery." : `${customer.street}, ${customer.city}, ${customer.state} ${customer.zip}`}</p>
             <p>{delivery.label} · approximately {delivery.miles} miles<br />Original estimated arrival: {order.arrivalFrom.toLocaleString("en-US")} – {order.arrivalTo.toLocaleTimeString("en-US")}</p>
             <ol>{order.events.map(event => <li key={event.id}>{orderLabels[event.status]} · {event.createdAt.toLocaleString("en-US")}</li>)}</ol>
-            <BakeryStatusButton businessId={businessId} orderId={order.id} version={order.version} status={order.status} />
+            <BakeryStatusButton businessId={businessId} orderId={order.id} version={order.version} status={order.status} fulfillment={(order.delivery as { fulfillment?: "DELIVERY" | "PICKUP" }).fulfillment === "PICKUP" ? "PICKUP" : "DELIVERY"} />
           </article>;
         })}</>}
     </main></OwnerWorkspace>;

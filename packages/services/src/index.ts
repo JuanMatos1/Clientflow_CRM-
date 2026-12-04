@@ -16,6 +16,7 @@ export {
   uploadAttachment,
   downloadAttachment,
   uploadWebsiteImage,
+  uploadBakeryProductImage,
   downloadWebsiteImage,
   websiteImageExtension,
   isWebsiteImageSection,

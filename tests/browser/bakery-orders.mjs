@@ -1,4 +1,4 @@
-// Real local owner forms, published photo, signed-out cart/checkout, and status tracking.
+// Real owner forms and private preview, published photo, signed-out checkout, and status tracking.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,6 +15,9 @@ async function post(path, body, cookie) {
 }
 async function fill(label, value) {
   await evaluate(`(() => { const label = Array.from(document.querySelectorAll('label')).find(el => el.textContent.trim().startsWith(${JSON.stringify(label)})); if (!label) throw new Error('Missing label'); const el = label.querySelector('input,textarea,select'); const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(String(value))}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input',{bubbles:true})); })()`);
+}
+async function fillPreview(label, value) {
+  await evaluate(`(() => { const root = document.querySelector('.shop-preview-checkout'); const field = Array.from(root.querySelectorAll('label')).find(el => el.textContent.trim().startsWith(${JSON.stringify(label)})); if (!field) throw new Error('Missing preview field: ' + ${JSON.stringify(label)}); const el = field.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(String(value))}); el.dispatchEvent(new Event('input',{bubbles:true})); })()`);
 }
 async function click(text) { await evaluate(`(() => { const button = Array.from(document.querySelectorAll('button')).find(el => el.textContent.trim() === ${JSON.stringify(text)}); if (!button || button.disabled) throw new Error('Button unavailable: ' + ${JSON.stringify(text)}); button.click(); })()`); }
 async function shot(name, width = 390) {
@@ -38,6 +41,7 @@ try {
   await evaluate("document.querySelector('#website-editor-form').requestSubmit()");
   await until("document.querySelector('[data-draft-status]').textContent === 'All changes published'");
   await navigate(`/products?businessId=${id}`, "!!document.querySelector('input[name=name]')");
+  await fill("Section name", "Breakfast");
   for (const [label, value] of Object.entries({ "Product name": "Showcase loaf", Description: "Fresh demo bread", "Price (USD)": "5.00", "Units in stock": 3 })) await fill(label, value);
   const ref = await evaluate("document.querySelector('select[name=photoRef] option:nth-child(2)').value"); await fill("Published website photo", ref);
   await click("Save product"); await until("document.body.textContent.includes('Showcase loaf ·')");
@@ -47,6 +51,29 @@ try {
   for (const [label, value] of Object.entries({ "Zone name": "Local deliveries", "ZIP codes": "10001", "Approximate distance": 4, "Delivery fee": "3.00" })) await fill(label, value);
   await click("Save delivery settings"); await until("document.body.textContent.includes('Saved successfully.')");
   await shot("owner-delivery-390");
+  await navigate(`/website?businessId=${id}`, "!!document.querySelector('[aria-label=\"Bakery products and ordering preview\"]')");
+  assert.equal(await evaluate("document.body.textContent.includes('unique public route')"), false);
+  await evaluate("window.__previewRequests = []; const originalFetch = window.fetch.bind(window); window.fetch = (input, init) => { if (String(input).includes('/api/sites/') && String(input).includes('/shop')) window.__previewRequests.push(init?.method ?? 'GET'); return originalFetch(input, init); }");
+  await evaluate("document.querySelector('.shop-product-card button[aria-label=\"Add Showcase loaf to cart\"]').click()");
+  await until("document.body.textContent.includes('Showcase loaf')");
+  for (const [label, value] of Object.entries({ "Full name": "Preview Customer", Email: "preview@example.test", Phone: "2125550188", "Street address": "12 Preview Street", City: "Demo City", State: "NY", "Delivery ZIP code": "10001" })) await fillPreview(label, value);
+  await click("Get delivery estimate"); await until("document.body.textContent.includes('$3.00 · 32–47 minutes')");
+  await click("Place demo order · $8.00"); await until("document.body.textContent.includes('Order confirmed · demo only') && document.body.textContent.includes('BK-DEMO-')");
+  await click("Simulate owner status update · Working on it");
+  assert.equal(await evaluate("document.querySelector('.shop-timeline li:nth-child(2)').getAttribute('aria-current')"), "step");
+  await click("Simulate owner status update · On the way");
+  assert.equal(await evaluate("document.querySelector('.shop-timeline li:nth-child(3)').getAttribute('aria-current')"), "step");
+  assert.deepEqual(await evaluate("window.__previewRequests"), ["GET"]);
+  await shot("owner-preview-delivery-390");
+  await click("Start another demo order");
+  await evaluate("document.querySelector('.shop-product-card button[aria-label=\"Add Showcase loaf to cart\"]').click()");
+  await evaluate("document.querySelector('.shop-preview-fulfillment input[value=\"PICKUP\"]').click()");
+  assert.equal(await evaluate("Array.from(document.querySelector('.shop-preview-checkout').querySelectorAll('input')).some(input => ['street','city','state','zip'].includes(input.name))"), false);
+  for (const [label, value] of Object.entries({ "Full name": "Pickup Preview Customer", Email: "pickup@example.test", Phone: "2125550189" })) await fillPreview(label, value);
+  await click("Place demo order · $5.00"); await until("document.body.textContent.includes('Order confirmed · demo only')");
+  await click("Simulate owner status update · Working on it"); await click("Simulate owner status update · Ready for pickup");
+  assert.equal(await evaluate("document.querySelector('.shop-timeline li:nth-child(3)').getAttribute('aria-current')"), "step");
+  assert.deepEqual(await evaluate("window.__previewRequests"), ["GET"]);
   await send("Network.clearBrowserCookies");
   await navigate(`/sites/${id}`, "!!document.querySelector('.business-site')");
   assert.ok(await evaluate(`!!document.querySelector('a[href="/sites/${id}/shop"]')`));
@@ -56,6 +83,9 @@ try {
   await click("Add Showcase loaf to cart"); await fill("Quantity for Showcase loaf", 2);
   await until("document.body.textContent.includes('Product subtotal: $10.00')");
   await send("Page.reload"); await until("!!document.querySelector('input[name=zip]') && document.querySelector('input[aria-label=\"Quantity for Showcase loaf\"]').value === '2'");
+  await fill("How would you like to receive your order?", "PICKUP");
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('form input')).some(input => ['street','city','state','zip'].includes(input.name))"), false);
+  await fill("How would you like to receive your order?", "DELIVERY");
   const checkout = { "Full name": "Bakery Customer", Email: "bakery-visitor@example.test", Phone: "2125550199", "Street address": "1 Demo Street", City: "Demo City", "State (two letters)": "NY", "Delivery ZIP": "99999" };
   for (const [label, value] of Object.entries(checkout)) await fill(label, value);
   await click("Get delivery estimate"); await until("document.body.textContent.includes('Delivery is unavailable for this ZIP code.')");
@@ -101,7 +131,7 @@ try {
   await fill("Order number", orderNumber); await click("Check order status");
   await until("!!document.querySelector('[aria-current=step]')");
   const unauth = await fetch(`${base}/api/bakery/${id}`, { method: "POST", headers: { origin: base, "content-type": "application/json" }, body: JSON.stringify({ action: "status", value: { orderId: receipt.id, version: 0, status: "WORKING_ON_IT" } }) }); assert.equal(unauth.status, 401);
-  for (const [label, expected, version] of [["Working on it", "WORKING_ON_IT", 1], ["On the way for delivery", "OUT_FOR_DELIVERY", 2]]) {
+  for (const [label, expected, version] of [["Working on it", "WORKING_ON_IT", 1], ["On the way", "OUT_FOR_DELIVERY", 2]]) {
     await ownerCookie(); await navigate(`/orders?businessId=${id}`, "!!document.querySelector('article.shop-card button')");
     assert.ok(await evaluate("document.body.textContent.includes('bakery-visitor@example.test')"));
     await click(`Mark ${label}`); await until(`document.body.textContent.includes('Saved successfully.') && document.querySelector('article.shop-card strong').textContent === ${JSON.stringify(label)}`);
@@ -115,7 +145,7 @@ try {
   await shot("customer-out-for-delivery-390");
   // The final unit becomes sold out and cannot be added again.
   await navigate(`/sites/${id}/shop`, "!!document.querySelector('[data-product-id] button:not([disabled])')"); await click("Add Showcase loaf to cart");
-  await ownerCookie(); await post(`/api/bakery/${id}`, { action: "product", value: { id: productId, name: "Showcase loaf", description: "Fresh demo bread", priceCents: 500, stock: 0, active: true, displayOrder: 0, photoRef: ref } }, cookie);
+  await ownerCookie(); await post(`/api/bakery/${id}`, { action: "product", value: { id: productId, name: "Showcase loaf", description: "Fresh demo bread", priceCents: 500, stock: 0, active: true, displayOrder: 0, sectionName: "Breakfast", photoRef: ref } }, cookie);
   await send("Network.clearBrowserCookies"); await click("Refresh products"); await until("document.body.textContent.includes('Sold out')");
   assert.ok(await evaluate("document.querySelector('[data-product-id] button').disabled"));
   assert.ok(await evaluate("document.body.textContent.includes('Some items are no longer available')"));

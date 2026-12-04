@@ -106,9 +106,10 @@ function BrandArtwork({ template }: { template: WebsiteTemplateKey }) {
  * Shared rendering for live sites, creation previews, editor previews, and owner previews. Combines public
  * business fields with saved content or template defaults and includes ContactForm.
  */
-export function BusinessWebsite({ site, preview = false, draftImagePreviews = {}, onSelectSection, selectedSection, textEditing, renderSectionControls }: {
+export function BusinessWebsite({ site, preview = false, catalogPreview = false, draftImagePreviews = {}, onSelectSection, selectedSection, textEditing, renderSectionControls }: {
   site: PublicSiteDetails;
   preview?: boolean;
+  catalogPreview?: boolean;
   draftImagePreviews?: Record<string, string>;
   onSelectSection?: (section: EditableSection) => void;
   selectedSection?: string;
@@ -197,14 +198,14 @@ export function BusinessWebsite({ site, preview = false, draftImagePreviews = {}
     {preview && <div className="site-preview-banner">Preview · contact messages are disabled.</div>}
     <div className="site-shell">
       <header className={`site-nav${editorClass("header")}`} {...sectionProps("header", "header")}>{controls("header")}<a href="#home" className="site-brand">{imageSections.header[0] ? <img src={imageSource("header", 0)} alt="" className="site-logo" /> : <span className="site-brand-mark" aria-hidden="true">{site.name.slice(0,1)}</span>}{text("name", site.name)}</a>
-        <nav aria-label="Business website"><a href="#about">Our story</a>{!preview && site.id && site.bookingAvailable ? <a href={`/book/${encodeURIComponent(site.id)}`} className="site-nav-contact">Book online <span aria-hidden="true">↗</span></a> : null}<a href="#contact" className="site-nav-contact">Get in touch <span aria-hidden="true">↗</span></a></nav>
+        <nav aria-label="Business website"><a href="#about">Our story</a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-nav-contact" aria-disabled={preview && !catalogPreview || undefined}>See our products <span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}{!preview && site.id && site.bookingAvailable ? <a href={`/book/${encodeURIComponent(site.id)}`} className="site-nav-contact">Book online <span aria-hidden="true">↗</span></a> : null}<a href="#contact" className="site-nav-contact">Get in touch <span aria-hidden="true">↗</span></a></nav>
       </header>
       {imageGallery("header", imageSections.header.slice(1), "header", "site-header-gallery", 1)}
       <main>
         <section id="home" className={`site-hero${editorClass("hero")}`} {...sectionProps("hero", "hero")}>
           {controls("hero")}
           <div className="site-hero-copy"><p className="site-eyebrow">{text("eyebrow", content.eyebrow)}</p><h1>{text("headline", content.headline)}</h1><p className="site-description">{text("description", site.description)}</p>
-            <a href="#contact" className="site-button">{text("buttonLabel", content.buttonLabel)}<span aria-hidden="true">↗</span></a>
+            <div className="site-hero-actions"><a href="#contact" className="site-button">{text("buttonLabel", content.buttonLabel)}<span aria-hidden="true">↗</span></a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-button site-button-secondary" aria-disabled={preview && !catalogPreview || undefined}>See our products<span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}</div>
             <div className="site-hero-footnote"><span className="site-tiny-line" />{site.name} · {template.label === "Contact" ? "Independent & approachable" : "Your neighborhood, thoughtfully served"}</div>
           </div>
           {imageSections.hero.length > 0 ? imageGallery("hero", imageSections.hero, "hero", "site-hero-gallery") : <BrandArtwork template={site.websiteTemplate} />}

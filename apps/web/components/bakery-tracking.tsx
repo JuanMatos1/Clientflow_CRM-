@@ -57,8 +57,8 @@ export function BakeryTracking({ businessId }: { businessId: string }) {
       <ul>{order.items.map((item, i) => <li key={i}>{item.quantity} × {item.name} — {money(item.quantity * item.priceCents)}</li>)}</ul>
       <p>Products {money(order.subtotalCents)} + delivery {money(order.deliveryFeeCents)} = <strong>{money(order.totalCents)}</strong></p>
       <p>Original estimated arrival: <time>{new Date(order.arrivalFrom).toLocaleString()}</time> – <time>{new Date(order.arrivalTo).toLocaleTimeString()}</time></p>
-      <p>Approximate postal-code zone estimate; traffic and live routing are not included.</p>
-      <ol className="shop-timeline">{Object.entries(orderLabels).map(([key, label]) => {
+      {order.delivery?.fulfillment === "PICKUP" ? <p>Pickup order · Delivery fee $0.00 · This order will be marked ready for pickup.</p> : <p>Approximate postal-code zone estimate; traffic and live routing are not included.</p>}
+      <ol className="shop-timeline">{(order.delivery?.fulfillment === "PICKUP" ? [["RECEIVED","Pending"],["WORKING_ON_IT","Working on it"],["READY_FOR_PICKUP","Ready for pickup"]] : [["RECEIVED","Pending"],["WORKING_ON_IT","Working on it"],["OUT_FOR_DELIVERY","On the way"]]).map(([key, label]) => {
         const event = order.events.find(e => e.status === key);
         return <li key={key} aria-current={order.status === key ? "step" : undefined}>{label}{event ? ` — ${new Date(event.createdAt).toLocaleString()}` : " — Pending"}</li>;
       })}</ol><p>Progress refreshes every 15 seconds while this page is visible.</p>

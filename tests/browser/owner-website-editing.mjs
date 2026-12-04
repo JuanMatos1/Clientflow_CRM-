@@ -55,7 +55,7 @@ try {
       await evaluate(`(() => { const el = document.querySelector('[data-rich-field=headline]'); el.focus(); el.textContent = ${JSON.stringify(headline)}; el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ${JSON.stringify(headline)} })); })()`);
       await evaluate("document.querySelector('#website-editor-form').requestSubmit()");
       await until("document.querySelector('[data-draft-status]').textContent === 'All changes published'");
-      await navigate(`/website?businessId=${id}`, "!!document.querySelector('section[aria-label=\"Published website preview\"]')");
+      await navigate(`/website?businessId=${id}`, "!!document.querySelector('section[aria-label=\"Website preview\"]')");
       assert.ok(await evaluate(`!!document.querySelector('a[href="${editor}"]')`), `${plan}/${state}: missing preview editing link`);
       assert.ok(await evaluate(`document.body.textContent.includes(${JSON.stringify(headline)})`));
       const publicPage = await fetch(`${base}/sites/${id}`);
