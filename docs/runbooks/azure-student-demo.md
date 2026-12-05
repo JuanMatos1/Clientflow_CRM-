@@ -7,9 +7,12 @@ workflow removes its Azure resources and data.
 
 ## Provision once
 
-1. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
+1. After CI publishes the first image, set the `clientflow-crm` GHCR package
+   visibility to **Public** in its [package settings](https://github.com/orgs/muhammedsanusi-oss/packages/container/clientflow-crm/settings)
+   so Azure can pull it without registry credentials.
+2. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
    subscription.
-2. Clone the public repository and run the provisioning script:
+3. Clone the public repository and run the provisioning script:
 
    ```bash
    git clone https://github.com/muhammedsanusi-oss/Clientflow_CRM-.git
@@ -24,11 +27,11 @@ workflow removes its Azure resources and data.
    PostgreSQL server, storage account, app, migration job, and GitHub OIDC
    identity. It prints no database password.
 
-3. Use the script's output to create the GitHub `production` environment and
+4. Use the script's output to create the GitHub `production` environment and
    set the listed `AZURE_*` values as **environment variables** for
    `muhammedsanusi-oss/Clientflow_CRM-`. No Azure client secret or database
    password belongs in GitHub.
-4. Run the `CI` workflow manually on `main`. It publishes the current image,
+5. Run the `CI` workflow manually on `main`. It publishes the current image,
    applies migrations and the public demo seed, stages the revision at 0%,
    checks `/api/health` and the demo page, then promotes healthy traffic.
 

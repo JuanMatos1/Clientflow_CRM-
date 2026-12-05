@@ -17,6 +17,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   100%. A failing smoke test means traffic never shifts.
 - Secrets live in Container Apps settings; `.env.example` documents every
   variable; probes point at /api/health.
+- The GHCR image package is public so Container Apps can pull it without
+  registry credentials; package visibility is set once after the first image
+  is published.
 - `PG_POOL_MAX=1` against the shared class Postgres — connection etiquette.
 - A one-shot Container Apps Job applies migrations and upserts the fictional
   public demo business before the web revision is staged. The demo has no user

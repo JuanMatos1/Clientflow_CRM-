@@ -79,19 +79,6 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
 
-      - name: Make the GHCR package public for Azure pulls
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          owner_type=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.owner.type')
-          if [[ "$owner_type" == "Organization" ]]; then
-            endpoint="orgs/${GITHUB_REPOSITORY%/*}/packages/container/clientflow-crm/visibility"
-          else
-            endpoint="user/packages/container/clientflow-crm/visibility"
-          fi
-          gh api --method PATCH "$endpoint" --field visibility=public
-
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: image
