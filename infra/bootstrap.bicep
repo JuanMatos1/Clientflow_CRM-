@@ -1,0 +1,43 @@
+targetScope = 'resourceGroup'
+
+param location string = resourceGroup().location
+param workspaceName string
+param environmentName string
+param expiresOn string
+
+resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: workspaceName
+  location: location
+  tags: {
+    project: 'clientflow'
+    purpose: 'temporary-student-demo'
+    expiresOn: expiresOn
+  }
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: 30
+    publicNetworkAccessForIngestion: 'Enabled'
+    publicNetworkAccessForQuery: 'Enabled'
+  }
+}
+
+resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
+  name: environmentName
+  location: location
+  tags: {
+    project: 'clientflow'
+    purpose: 'temporary-student-demo'
+    expiresOn: expiresOn
+  }
+  properties: {
+    appLogsConfiguration: {
+      destination: 'log-analytics'
+      logAnalyticsConfiguration: {
+        customerId: workspace.properties.customerId
+        sharedKey: workspace.listKeys().primarySharedKey
+      }
+    }
+  }
+}

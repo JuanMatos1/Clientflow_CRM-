@@ -176,11 +176,17 @@ export async function getPublicWebsite(businessId: string): Promise<PublicWebsit
   };
 }
 
+export function isPublicDemoWebsite(businessId: string): boolean {
+  return Boolean(process.env.PUBLIC_DEMO_BUSINESS_ID)
+    && businessId === process.env.PUBLIC_DEMO_BUSINESS_ID;
+}
+
 /*
  * Checks the public site, silently discards honeypot spam, applies the persisted per-business submission
  * limit, and saves the inquiry to that business inbox.
  */
 export async function submitWebsiteInquiry(businessId: string, input: z.infer<typeof WebsiteContact>) {
+  if (isPublicDemoWebsite(businessId)) throw new DomainError("NOT_FOUND", "Website not found");
   const site = await getPublicWebsite(businessId);
   if (!site) throw new DomainError("NOT_FOUND", "Website not found");
   if (input.website) return; // Honeypot deliberately gets the same success response.

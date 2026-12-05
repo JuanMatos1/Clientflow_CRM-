@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "seed": "tsx src/seed.ts",
+    "seed:public-demo": "tsx src/seed-public-demo.ts",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist",
     "create-developer": "tsx src/create-developer.ts"

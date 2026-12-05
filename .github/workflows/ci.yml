@@ -8,6 +8,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   checks:
@@ -36,3 +40,209 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  image:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    env:
+      IMAGE_NAME: ghcr.io/muhammedsanusi-oss/clientflow-crm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: image
+        run: echo "image=${IMAGE_NAME}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ steps.image.outputs.image }}
+            ${{ env.IMAGE_NAME }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Make the GHCR package public for Azure pulls
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner_type=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.owner.type')
+          if [[ "$owner_type" == "Organization" ]]; then
+            endpoint="orgs/${GITHUB_REPOSITORY%/*}/packages/container/clientflow-crm/visibility"
+          else
+            endpoint="user/packages/container/clientflow-crm/visibility"
+          fi
+          gh api --method PATCH "$endpoint" --field visibility=public
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: image
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+      AZURE_MIGRATION_JOB: ${{ vars.AZURE_MIGRATION_JOB }}
+      AZURE_EXPIRES_AT: ${{ vars.AZURE_EXPIRES_AT }}
+      IMAGE: ${{ needs.image.outputs.image }}
+    steps:
+      - name: Report missing Azure configuration
+        if: env.AZURE_CLIENT_ID == '' || env.AZURE_EXPIRES_AT == ''
+        run: echo "::notice::Image published; Azure deployment is skipped until production OIDC variables are configured."
+
+      - name: Check deployment expiry
+        if: env.AZURE_CLIENT_ID != '' && env.AZURE_EXPIRES_AT != ''
+        run: |
+          set -euo pipefail
+          expiry=$(date -u -d "$AZURE_EXPIRES_AT" +%s)
+          now=$(date -u +%s)
+          if (( now >= expiry )); then
+            echo "::error::Azure deployment expired at $AZURE_EXPIRES_AT; no resources were changed."
+            exit 1
+          fi
+
+      - name: Sign in to Azure with GitHub OIDC
+        if: env.AZURE_CLIENT_ID != '' && env.AZURE_EXPIRES_AT != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Container Apps CLI extension
+        if: env.AZURE_CLIENT_ID != '' && env.AZURE_EXPIRES_AT != ''
+        run: az extension add --name containerapp --upgrade --yes
+
+      - name: Apply database migrations and demo seed
+        if: env.AZURE_CLIENT_ID != '' && env.AZURE_EXPIRES_AT != ''
+        env:
+          AZURE_RESOURCE_GROUP: ${{ env.AZURE_RESOURCE_GROUP }}
+          AZURE_MIGRATION_JOB: ${{ env.AZURE_MIGRATION_JOB }}
+        run: |
+          set -euo pipefail
+          az containerapp job update \
+            --name "$AZURE_MIGRATION_JOB" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$IMAGE"
+          execution=$(az containerapp job start \
+            --name "$AZURE_MIGRATION_JOB" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query name -o tsv)
+          if [[ -z "$execution" || "$execution" == "None" ]]; then
+            echo "::error::Azure did not return a migration job execution name."
+            exit 1
+          fi
+          for attempt in $(seq 1 60); do
+            status=$(az containerapp job execution list \
+              --name "$AZURE_MIGRATION_JOB" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --query "[?name=='$execution'].properties.status | [0]" -o tsv)
+            if [[ "$status" == "Succeeded" ]]; then
+              exit 0
+            fi
+            if [[ "$status" == "Failed" || "$status" == "Stopped" ]]; then
+              echo "::error::Database migration execution ended with status $status."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::Database migration job did not finish within 10 minutes."
+          exit 1
+
+      - name: Stage and smoke-test the new revision
+        if: env.AZURE_CLIENT_ID != '' && env.AZURE_EXPIRES_AT != ''
+        env:
+          AZURE_RESOURCE_GROUP: ${{ env.AZURE_RESOURCE_GROUP }}
+          AZURE_CONTAINER_APP: ${{ env.AZURE_CONTAINER_APP }}
+        run: |
+          set -euo pipefail
+          old_revision=$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.latestReadyRevisionName -o tsv)
+          if [[ -n "$old_revision" && "$old_revision" != "None" ]]; then
+            az containerapp ingress traffic set \
+              --name "$AZURE_CONTAINER_APP" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --revision-weight "$old_revision=100"
+          fi
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$IMAGE" \
+            --revision-suffix "r${GITHUB_RUN_NUMBER}"
+          new_revision=$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.latestRevisionName -o tsv)
+          if [[ -z "$new_revision" || "$new_revision" == "None" ]]; then
+            echo "::error::Azure did not create a new container app revision."
+            exit 1
+          fi
+          if [[ -n "$old_revision" && "$old_revision" != "None" ]]; then
+            az containerapp ingress traffic set \
+              --name "$AZURE_CONTAINER_APP" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --revision-weight "$old_revision=100" "$new_revision=0"
+          else
+            az containerapp ingress traffic set \
+              --name "$AZURE_CONTAINER_APP" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --revision-weight "$new_revision=0"
+          fi
+          revision_fqdn=$(az containerapp revision show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --revision "$new_revision" \
+            --query properties.fqdn -o tsv)
+          if [[ -z "$revision_fqdn" || "$revision_fqdn" == "None" ]]; then
+            echo "::error::Azure did not provide a revision-specific hostname."
+            exit 1
+          fi
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if body=$(curl --silent --show-error --fail --max-time 10 "https://${revision_fqdn}/api/health" 2>/dev/null); then
+              if printf '%s' "$body" | jq -e '.db == "ok"' >/dev/null 2>&1; then
+                healthy=true
+                break
+              fi
+            fi
+            sleep 10
+          done
+          if [[ "$healthy" != "true" ]]; then
+            echo "::error::The new revision failed GET /api/health with db: ok; existing traffic remains unchanged."
+            exit 1
+          fi
+          demo=$(curl --silent --show-error --fail --max-time 15 "https://${revision_fqdn}/sites/clientflow-public-demo")
+          if ! grep -Fq "Messages disabled in preview" <<< "$demo"; then
+            echo "::error::The public demo site was not available in preview mode; existing traffic remains unchanged."
+            exit 1
+          fi
+          az containerapp ingress traffic set \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --revision-weight "$new_revision=100"

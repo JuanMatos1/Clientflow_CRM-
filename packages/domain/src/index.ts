@@ -61,7 +61,7 @@ export { ensureLocalTestAccounts } from "./local-test-accounts";
 // Re-export connection: { getPublicWebsite, WebsiteContact, submitWebsiteInquiry, listOwnerInquiries,
 // getWebsiteEditor, publishWebsite, getOwnerWebsite, listOwnerWebsites } -> packages/domain/src/websites.ts.
 // Importing this entry exposes definitions; it does not call them.
-export { getPublicWebsite, getPublicWebsiteImage, WebsiteContact, submitWebsiteInquiry, listOwnerInquiries, getWebsiteEditor, assertWebsiteEditorAccess, assertWebsiteImageUploadAllowed, submitWebsiteFeatureRequest, publishWebsite, getOwnerWebsite, listOwnerWebsites, listOwnerDashboardBusinesses } from "./websites";
+export { getPublicWebsite, getPublicWebsiteImage, isPublicDemoWebsite, WebsiteContact, submitWebsiteInquiry, listOwnerInquiries, getWebsiteEditor, assertWebsiteEditorAccess, assertWebsiteImageUploadAllowed, submitWebsiteFeatureRequest, publishWebsite, getOwnerWebsite, listOwnerWebsites, listOwnerDashboardBusinesses } from "./websites";
 export { WEBSITE_PLANS, WebsitePlanSchema, WebsiteFeatureRequest, countWebsiteImages, type WebsitePlanKey, type WebsiteFeatureRequestInput } from "./website-plans";
 export {
   CustomCrmRequest,

@@ -103,6 +103,22 @@ describe.sequential("reusable website templates and owner inquiries", () => {
     session.userId=sites[1].ownerId;
     await expect(page.default({searchParams:Promise.resolve({businessId:sites[0].id})})).rejects.toThrow("NOT_FOUND");
   });
+  it("disables inquiries for the configured public demo site", async () => {
+    const businessId = sites.find(site => site.template === "CONTACT")!.id;
+    const previousDemoId = process.env.PUBLIC_DEMO_BUSINESS_ID;
+    process.env.PUBLIC_DEMO_BUSINESS_ID = businessId;
+    try {
+      expect(domain.isPublicDemoWebsite(businessId)).toBe(true);
+      expect(domain.isPublicDemoWebsite(sites[0].id)).toBe(false);
+
+      const before = await db.prisma.websiteInquiry.count({ where: { businessId } });
+      expect((await route.POST(request(contact), context(businessId))).status).toBe(404);
+      expect(await db.prisma.websiteInquiry.count({ where: { businessId } })).toBe(before);
+    } finally {
+      if (previousDemoId === undefined) delete process.env.PUBLIC_DEMO_BUSINESS_ID;
+      else process.env.PUBLIC_DEMO_BUSINESS_ID = previousDemoId;
+    }
+  });
   it("rejects invalid input, recipient reassignment, oversized bodies, unknown sites and cross-origin requests", async () => {
     const count=await db.prisma.websiteInquiry.count();
     for (const body of [{...contact,email:"invalid"},{...contact,message:"short"},{...contact,businessId:sites[1].id},{...contact,ownerId:sites[1].ownerId}]) {

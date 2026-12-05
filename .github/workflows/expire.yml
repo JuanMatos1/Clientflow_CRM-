@@ -1,0 +1,110 @@
+name: Expire Azure student demo
+
+on:
+  schedule:
+    - cron: '17 0 * * *'
+
+permissions:
+  actions: write
+  id-token: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+      AZURE_MIGRATION_JOB: ${{ vars.AZURE_MIGRATION_JOB }}
+      AZURE_POSTGRES_SERVER: ${{ vars.AZURE_POSTGRES_SERVER }}
+      AZURE_STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+      AZURE_ENVIRONMENT: ${{ vars.AZURE_ENVIRONMENT }}
+      AZURE_WORKSPACE: ${{ vars.AZURE_WORKSPACE }}
+      AZURE_GITHUB_IDENTITY: ${{ vars.AZURE_GITHUB_IDENTITY }}
+      AZURE_ROLE_ASSIGNMENT_NAME: ${{ vars.AZURE_ROLE_ASSIGNMENT_NAME }}
+      AZURE_EXPIRES_AT: ${{ vars.AZURE_EXPIRES_AT }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check expiry
+        id: expiry
+        run: |
+          set -euo pipefail
+          if [[ -z "$AZURE_CLIENT_ID" || -z "$AZURE_EXPIRES_AT" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "expired=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          expiry=$(date -u -d "$AZURE_EXPIRES_AT" +%s)
+          now=$(date -u +%s)
+          if (( now < expiry )); then
+            echo "expired=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "expired=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign in to Azure with GitHub OIDC
+        if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Container Apps CLI extension
+        if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
+        run: az extension add --name containerapp --upgrade --yes
+
+      - name: Delete billable application resources
+        if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
+        run: |
+          set -euo pipefail
+          app=$(az containerapp list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_CONTAINER_APP'].name | [0]" -o tsv)
+          if [[ -n "$app" && "$app" != "None" ]]; then
+            az containerapp delete --name "$AZURE_CONTAINER_APP" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+          job=$(az containerapp job list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_MIGRATION_JOB'].name | [0]" -o tsv)
+          if [[ -n "$job" && "$job" != "None" ]]; then
+            az containerapp job delete --name "$AZURE_MIGRATION_JOB" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+          server=$(az postgres flexible-server list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_POSTGRES_SERVER'].name | [0]" -o tsv)
+          if [[ -n "$server" && "$server" != "None" ]]; then
+            az postgres flexible-server delete --name "$AZURE_POSTGRES_SERVER" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+          storage=$(az storage account list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_STORAGE_ACCOUNT'].name | [0]" -o tsv)
+          if [[ -n "$storage" && "$storage" != "None" ]]; then
+            az storage account delete --name "$AZURE_STORAGE_ACCOUNT" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+          environment=$(az containerapp env list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_ENVIRONMENT'].name | [0]" -o tsv)
+          if [[ -n "$environment" && "$environment" != "None" ]]; then
+            az containerapp env delete --name "$AZURE_ENVIRONMENT" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+          workspace=$(az monitor log-analytics workspace list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_WORKSPACE'].name | [0]" -o tsv)
+          if [[ -n "$workspace" && "$workspace" != "None" ]]; then
+            az monitor log-analytics workspace delete --name "$AZURE_WORKSPACE" --resource-group "$AZURE_RESOURCE_GROUP" --yes
+          fi
+
+      - name: Disable this schedule before removing its identity
+        if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/expire.yml/disable"
+
+      - name: Remove the GitHub identity and its role assignment
+        if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
+        run: |
+          set -euo pipefail
+          identity=$(az identity list --resource-group "$AZURE_RESOURCE_GROUP" --query "[?name=='$AZURE_GITHUB_IDENTITY'].name | [0]" -o tsv)
+          if [[ -n "$identity" && "$identity" != "None" ]]; then
+            az identity delete --name "$AZURE_GITHUB_IDENTITY" --resource-group "$AZURE_RESOURCE_GROUP"
+          fi
+          assignment=$(az role assignment list \
+            --scope "/subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/${AZURE_RESOURCE_GROUP}" \
+            --query "[?name=='$AZURE_ROLE_ASSIGNMENT_NAME'].name | [0]" -o tsv)
+          if [[ -n "$assignment" && "$assignment" != "None" ]]; then
+            az role assignment delete \
+              --name "$AZURE_ROLE_ASSIGNMENT_NAME" \
+              --scope "/subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/${AZURE_RESOURCE_GROUP}"
+          fi

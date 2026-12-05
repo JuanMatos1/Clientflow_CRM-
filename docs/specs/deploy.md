@@ -9,12 +9,26 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 
 - CI builds the web app's image (the **only** place images are built) and
   pushes to GHCR. Contributor laptops never need docker.
+- CI builds and pushes only for successful pushes to `main` or a manual run on
+  `main`; the deploy job requires GitHub OIDC variables and checks the
+  deployment expiry before touching Azure.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
 - Secrets live in Container Apps settings; `.env.example` documents every
   variable; probes point at /api/health.
 - `PG_POOL_MAX=1` against the shared class Postgres — connection etiquette.
+- A one-shot Container Apps Job applies migrations and upserts the fictional
+  public demo business before the web revision is staged. The demo has no user
+  or CRM records; its contact form is disabled and submissions return 404.
+- The public showcase URL is `/sites/clientflow-public-demo`. Production login
+  and signup remain unavailable until the auth spec's production prerequisites
+  are implemented.
+- At expiry, the scheduled teardown removes the app, migration job, database,
+  storage, monitoring workspace, environment, GitHub identity, and its
+  resource-group role assignment, then disables its own schedule. It leaves the
+  empty resource group because deleting resource groups would require broader
+  subscription-level access.
 
 ## Migration recovery
 
@@ -42,6 +56,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   posture); anything needing always-on gets its own discussion.
 - The worker deploys separately (as a Functions timer when precomputation
   arrives — an epic ticket, not part of the base deploy).
+- First-time resource creation and the environment-variable names are in the
+  [Azure student demo runbook](../runbooks/azure-student-demo.md).
 
 ## Verify
 
