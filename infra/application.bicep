@@ -11,6 +11,9 @@ param postgresServerName string
 param storageAccountName string
 param githubIdentityName string
 param image string
+param ghcrUsername string
+@secure()
+param ghcrPullToken string
 param databaseAdminLogin string = 'clientflowadmin'
 @secure()
 param databaseAdminPassword string
@@ -152,6 +155,13 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           }
         ]
       }
+      registries: [
+        {
+          server: 'ghcr.io'
+          username: ghcrUsername
+          passwordSecretRef: 'ghcr-pull-token'
+        }
+      ]
       secrets: [
         {
           name: 'database-url'
@@ -160,6 +170,10 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'storage-connection-string'
           value: storageConnectionString
+        }
+        {
+          name: 'ghcr-pull-token'
+          value: ghcrPullToken
         }
       ]
     }
@@ -251,6 +265,17 @@ resource migrationJob 'Microsoft.App/jobs@2024-03-01' = {
         {
           name: 'database-url'
           value: databaseUrl
+        }
+        {
+          name: 'ghcr-pull-token'
+          value: ghcrPullToken
+        }
+      ]
+      registries: [
+        {
+          server: 'ghcr.io'
+          username: ghcrUsername
+          passwordSecretRef: 'ghcr-pull-token'
         }
       ]
     }

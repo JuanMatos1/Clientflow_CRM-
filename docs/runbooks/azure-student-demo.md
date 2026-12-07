@@ -7,9 +7,11 @@ workflow removes its Azure resources and data.
 
 ## Provision once
 
-1. After CI publishes the first image, set the `clientflow-crm` GHCR package
-   visibility to **Public** in its [package settings](https://github.com/orgs/muhammedsanusi-oss/packages/container/clientflow-crm/settings)
-   so Azure can pull it without registry credentials.
+1. After CI publishes the first image, create a **classic** GitHub personal
+   access token with only the `read:packages` scope, using an account that can
+   read the private `clientflow-crm` package. Authorize the token for the
+   organization if GitHub requires SSO. Choose an expiration that covers the
+   demo's 30-day lifetime. Do not paste the token into chat or commit it.
 2. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
    subscription.
 3. Clone the public repository and run the provisioning script:
@@ -20,12 +22,16 @@ workflow removes its Azure resources and data.
    bash infra/provision.sh
    ```
 
-   The script refuses to reuse an existing `rg-clientflow-demo` group. It
-   registers the required resource providers, verifies the East US PostgreSQL
-   SKU, creates the group and base environment, restricts database and storage
-   ingress to the Container Apps environment egress addresses, and creates the
-   PostgreSQL server, storage account, app, migration job, and GitHub OIDC
-   identity. It prints no database password.
+   The script prompts for the GitHub username and token without echoing the
+   token, then validates pull access before creating the resource group. It
+   refuses to reuse an existing `rg-clientflow-demo` group. It registers the
+   required resource providers, verifies the East US PostgreSQL SKU, creates
+   the group and base environment, restricts database and storage ingress to
+   the Container Apps environment egress addresses, and creates the PostgreSQL
+   server, storage account, app, migration job, and GitHub OIDC identity. The
+   registry token and generated database password are stored as Container Apps
+   secrets; neither is printed. Temporary credential files are removed when
+   the script exits.
 
 4. Use the script's output to create the GitHub `production` environment and
    set the listed `AZURE_*` values as **environment variables** for
@@ -34,6 +40,11 @@ workflow removes its Azure resources and data.
 5. Run the `CI` workflow manually on `main`. It publishes the current image,
    applies migrations and the public demo seed, stages the revision at 0%,
    checks `/api/health` and the demo page, then promotes healthy traffic.
+
+The GHCR token is used only by Azure to pull the private image; GitHub Actions
+continues publishing with its repository-scoped `GITHUB_TOKEN`. If the PAT is
+revoked or expires before teardown, update the registry credentials on both
+the Container App and migration job before deploying another image.
 
 The public sample site is
 `https://<container-app-fqdn>/sites/clientflow-public-demo`. It uses fictional

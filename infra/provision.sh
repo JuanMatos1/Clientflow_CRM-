@@ -67,6 +67,47 @@ if [[ "$sku" != "Standard_B1ms" ]]; then
   exit 1
 fi
 
+ghcr_username=""
+ghcr_read_token=""
+ghcr_token_file=""
+ghcr_netrc_file=""
+database_password_file=""
+parameters_file=""
+database_admin_password=""
+cleanup() {
+  for file in "$ghcr_token_file" "$ghcr_netrc_file" "$database_password_file" "$parameters_file"; do
+    if [[ -n "$file" ]]; then
+      rm -f -- "$file"
+    fi
+  done
+  unset ghcr_read_token database_admin_password
+}
+trap cleanup EXIT
+
+read -r -p "GitHub username with access to the private GHCR image: " ghcr_username
+read -r -s -p "GitHub classic PAT with read:packages: " ghcr_read_token
+printf '\n'
+if [[ -z "$ghcr_username" || -z "$ghcr_read_token" ]]; then
+  echo "A GitHub username and read:packages token are required to pull the private image." >&2
+  exit 1
+fi
+
+ghcr_token_file=$(mktemp)
+ghcr_netrc_file=$(mktemp)
+chmod 600 "$ghcr_token_file" "$ghcr_netrc_file"
+printf '%s' "$ghcr_read_token" > "$ghcr_token_file"
+printf 'machine ghcr.io login %s password %s\n' "$ghcr_username" "$ghcr_read_token" > "$ghcr_netrc_file"
+unset ghcr_read_token
+
+if ! curl --fail --silent --show-error --basic --netrc-file "$ghcr_netrc_file" \
+  'https://ghcr.io/token?service=ghcr.io&scope=repository:muhammedsanusi-oss/clientflow-crm:pull' \
+  | jq -e '.token | strings | length > 0' >/dev/null; then
+  echo "GHCR credentials cannot pull ghcr.io/muhammedsanusi-oss/clientflow-crm; check package access and the read:packages scope." >&2
+  exit 1
+fi
+rm -f -- "$ghcr_netrc_file"
+ghcr_netrc_file=""
+
 az group create \
   --name "$resource_group" \
   --location "$location" \
@@ -96,9 +137,12 @@ if [[ "$outbound_ips" == "null" || "$outbound_ips" == "[]" ]]; then
 fi
 
 database_admin_password=$(openssl rand -hex 32)
+database_password_file=$(mktemp)
+printf '%s' "$database_admin_password" > "$database_password_file"
+unset database_admin_password
 parameters_file=$(mktemp)
 chmod 600 "$parameters_file"
-trap 'rm -f "$parameters_file"; unset database_admin_password' EXIT
+chmod 600 "$database_password_file"
 jq -n \
   --arg location "$location" \
   --arg environmentName "$environment_name" \
@@ -110,7 +154,9 @@ jq -n \
   --arg githubIdentityName "$github_identity_name" \
   --arg image "$image" \
   --arg databaseAdminLogin "$database_admin_login" \
-  --arg databaseAdminPassword "$database_admin_password" \
+  --rawfile databaseAdminPassword "$database_password_file" \
+  --arg ghcrUsername "$ghcr_username" \
+  --rawfile ghcrPullToken "$ghcr_token_file" \
   --arg expiresOn "$expires_on" \
   --arg githubRepository "$github_repository" \
   '{
@@ -128,11 +174,16 @@ jq -n \
       "image": { "value": $image },
       "databaseAdminLogin": { "value": $databaseAdminLogin },
       "databaseAdminPassword": { "value": $databaseAdminPassword },
+      "ghcrUsername": { "value": $ghcrUsername },
+      "ghcrPullToken": { "value": $ghcrPullToken },
       "expiresOn": { "value": $expiresOn },
       "githubRepository": { "value": $githubRepository }
     }
   }' > "$parameters_file"
-unset database_admin_password
+rm -f -- "$database_password_file" "$ghcr_token_file"
+database_password_file=""
+ghcr_token_file=""
+unset ghcr_username
 
 outputs=$(az deployment group create \
   --name clientflow-application \
