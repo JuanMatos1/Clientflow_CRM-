@@ -24,7 +24,7 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   }
 }
 
-resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
+resource acaEnvironment 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: environmentName
   location: location
   tags: {
@@ -33,6 +33,14 @@ resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
     expiresOn: expiresOn
   }
   properties: {
+    // Express cannot run the migration job or revision-based deployment.
+    environmentMode: 'WorkloadProfiles'
+    workloadProfiles: [
+      {
+        name: 'Consumption'
+        workloadProfileType: 'Consumption'
+      }
+    ]
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {

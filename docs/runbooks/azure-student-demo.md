@@ -97,6 +97,13 @@ public demo and database health, and verify storage access under the existing
 firewall rules. If restricted connectivity fails, stop for review rather than
 opening database or storage ingress.
 
+The bootstrap template explicitly requests Standard workload-profiles mode
+with only the Consumption profile. If Azure rejects correction of an existing
+Express environment, stop and review environment replacement; do not switch
+the application to single-revision mode or remove the migration job. Deleting
+an existing environment requires separate approval after its resources and
+data have been inventoried.
+
 ## Expiry
 
 The `Expire Azure student demo` workflow checks the UTC expiry daily. At or

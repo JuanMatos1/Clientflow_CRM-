@@ -21,6 +21,10 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   and accepts only a nonempty array of valid IPv4 addresses. It stops before
   database and storage creation if discovery fails. The application deployment
   replaces the placeholder in the same app and retains explicit firewall rules.
+- The environment explicitly uses Standard workload-profiles mode with only
+  the Consumption profile. Express is incompatible with migration jobs and
+  revision-based traffic promotion. Recovery never falls back to Express's
+  single-revision deployment to bypass these contracts.
 - Normal provisioning refuses an existing resource group. The explicit
   `--resume-bootstrap` mode accepts only the expected West US 3 project group
   with an unexpired lifetime and its expected workspace, environment, and
