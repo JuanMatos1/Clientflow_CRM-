@@ -12,9 +12,34 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - CI builds and pushes only for successful pushes to `main` or a manual run on
   `main`; the deploy job requires GitHub OIDC variables and checks the
   deployment expiry before touching Azure.
-- The student demo is provisioned in West US 3. Before creating the resource
-  group, the provisioner confirms `Standard_B1ms` is present in the nested
-  PostgreSQL flexible-server SKU capabilities for that region.
+- The student demo's app resources are provisioned in West US 3 and PostgreSQL
+  in North Central US. Before creating resources, the provisioner checks the
+  database region's B1ms capabilities, offer restriction, and available
+  Burstable quota. Metadata success does not reserve allocation capacity.
+- Bootstrap creates the workspace, environment, and `clientflow-web` using a
+  Microsoft placeholder image, disabled ingress, and zero minimum replicas.
+  The provisioner discovers outbound IPs on the app, not the environment,
+  and accepts only a nonempty array of valid IPv4 addresses. It stops before
+  database and storage creation if discovery fails. The application deployment
+  replaces the placeholder in the same app and retains explicit firewall rules.
+- The environment explicitly uses Standard workload-profiles mode with only
+  the Consumption profile. Express is incompatible with migration jobs and
+  revision-based traffic promotion. Recovery never falls back to Express's
+  single-revision deployment to bypass these contracts.
+- Normal provisioning refuses an existing resource group. The explicit
+  `--resume-bootstrap` mode accepts only the expected West US 3 project group
+  with an unexpired lifetime and its expected workspace, environment, and
+  optional private placeholder app. Foreign, missing, unexpected, or already
+  configured application resources stop recovery before writes. Recovery
+  preserves the original expiry and requests fresh registry credentials.
+- `--resume-application` accepts only a failed application deployment with the
+  exact expected workspace, Standard Consumption environment, private bootstrap
+  app, storage account, and GitHub identity, with no database or migration job.
+  It validates names and expiry against the failed deployment's nonsecret
+  parameters, verifies the existing storage allowlist and Contributor/federation
+  configuration, and preserves resource names, storage data, keys, and expiry.
+  It skips bootstrap redeployment and requests fresh credentials. Unexpected or
+  already configured application state stops recovery before writes.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
@@ -36,10 +61,11 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   and signup remain unavailable until the auth spec's production prerequisites
   are implemented.
 - At expiry, the scheduled teardown removes the app, migration job, database,
-  storage, monitoring workspace, environment, GitHub identity, and its
-  resource-group role assignment, then disables its own schedule. It leaves the
-  empty resource group because deleting resource groups would require broader
-  subscription-level access.
+  storage, monitoring workspace, environment, and GitHub identity. It disables
+  its schedule after billable-resource deletion and reports the remaining role
+  assignment for an Azure owner to remove. The empty resource group remains.
+  Contributor cannot delete role assignments; no additional role-administration
+  permission is granted. See [ADR-0019](../adr/0019-student-demo-expiry-role-cleanup.md).
 
 ## Migration recovery
 
@@ -61,6 +87,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 | image build fails | CI red; nothing deploys |
 | GHCR token lacks package read access | provisioning stops before creating the resource group |
 | GHCR token expires or is revoked | future image pulls fail until the app and migration job credentials are updated |
+| app outbound IPs are empty or invalid | provisioning stops before database and storage creation; firewalls are never widened |
+| bootstrap recovery finds unexpected resources or expired tags | recovery stops before changing resources |
+| PostgreSQL allocation returns `SkuNotAvailable` after preflight | provisioning stops; no tier upgrade or unreviewed region fallback occurs |
 
 ## Constraints & decisions
 
@@ -74,14 +103,34 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - Container Apps consumption, min replicas 0 (scale-to-zero is the default
   posture); anything needing always-on gets its own discussion.
 - West US 3 is used because the Azure for Students subscription restricts
-  provisioning in East US; the demo retains its Burstable B1ms tier and
-  32-GB database storage.
+  provisioning in East US. PostgreSQL uses North Central US because West US 3
+  rejects the approved B1ms allocation. The demo retains B1ms and 32-GB storage;
+  cross-region database calls add latency and can incur transfer usage. See
+  [ADR-0020](../adr/0020-student-demo-cross-region-database.md).
+- Database passwords retain 256 bits of random data and include uppercase,
+  lowercase, and digits for Azure complexity requirements, using URI-safe
+  characters so the generated PostgreSQL connection string remains valid.
 - The worker deploys separately (as a Functions timer when precomputation
   arrives — an epic ticket, not part of the base deploy).
 - First-time resource creation and the environment-variable names are in the
   [Azure student demo runbook](../runbooks/azure-student-demo.md).
 
 ## Verify
+
+- `bash infra/tests/provision-validation.test.sh` rejects invalid egress
+  addresses, foreign and expired bootstrap state, unexpected resources, and
+  application configurations that must not be overwritten. It also runs the
+  real application-resume path against a recording Azure CLI to check original
+  expiry/name preservation, database-region forwarding, password complexity,
+  and rejection of existing databases/jobs, changed firewall or identity
+  configuration, and insufficient quota.
+- Both Bicep templates build and `bash -n infra/provision.sh` passes. The Azure
+  recovery drill resumes a workspace-and-environment bootstrap, preserves its
+  expiry, obtains app egress addresses, and verifies database and storage
+  connectivity under the explicit allowlists. Connectivity failures stop for
+  review instead of enabling unrestricted access.
+- Provisioning is complete only after production variables are configured,
+  CI validates `/api/health` and the public demo, and scheduled expiry is enabled.
 
 - `pnpm --filter @project/db test` injects ledger failures into migrations with
   and without historical transaction wrappers, verifies rollback, and retries

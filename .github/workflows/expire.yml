@@ -92,7 +92,7 @@ jobs:
         if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
         run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/expire.yml/disable"
 
-      - name: Remove the GitHub identity and its role assignment
+      - name: Remove the GitHub identity and report owner metadata cleanup
         if: steps.expiry.outputs.ready == 'true' && steps.expiry.outputs.expired == 'true'
         run: |
           set -euo pipefail
@@ -102,9 +102,10 @@ jobs:
           fi
           assignment=$(az role assignment list \
             --scope "/subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/${AZURE_RESOURCE_GROUP}" \
+            --fill-principal-name false \
             --query "[?name=='$AZURE_ROLE_ASSIGNMENT_NAME'].name | [0]" -o tsv)
           if [[ -n "$assignment" && "$assignment" != "None" ]]; then
-            az role assignment delete \
-              --name "$AZURE_ROLE_ASSIGNMENT_NAME" \
-              --scope "/subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/${AZURE_RESOURCE_GROUP}"
+            echo "::warning::Billable resources and the GitHub identity were removed. An Azure owner must remove role assignment $assignment from resource group $AZURE_RESOURCE_GROUP; Contributor cannot delete role assignments."
+            printf 'Owner cleanup: az role assignment delete --name %s --scope /subscriptions/%s/resourceGroups/%s\n' \
+              "$assignment" "$AZURE_SUBSCRIPTION_ID" "$AZURE_RESOURCE_GROUP"
           fi

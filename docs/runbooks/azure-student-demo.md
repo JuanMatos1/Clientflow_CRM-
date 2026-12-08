@@ -15,13 +15,13 @@ workflow removes its Azure resources and data.
 2. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
    subscription.
    Before provisioning, verify the subscription is enabled, the resource group
-   does not already exist, and the PostgreSQL SKU is available in West US 3:
+   does not already exist, and the PostgreSQL SKU is available in North Central US:
 
    ```bash
    az account set --subscription "Azure for Students"
    az account show --query "{subscription:name,state:state}" -o table
    az group exists --name rg-clientflow-demo
-   az postgres flexible-server list-skus --location westus3 \
+   az postgres flexible-server list-skus --location northcentralus \
      --query "contains([0].supportedServerEditions[].supportedServerSkus[].name, 'Standard_B1ms')" \
      -o tsv
    ```
@@ -40,12 +40,16 @@ workflow removes its Azure resources and data.
 
    The script prompts for the GitHub username and token without echoing the
    token, then validates pull access before creating the resource group. It
-   refuses to reuse an existing `rg-clientflow-demo` group. It registers the
-   required resource providers, verifies the West US 3 `Standard_B1ms`
-   PostgreSQL SKU from the server-edition capability response, creates the
-   group and base environment, restricts database and storage ingress to the
-   Container Apps environment egress addresses, and creates the PostgreSQL
-   server, storage account, app, migration job, and GitHub OIDC identity. The
+   refuses to reuse an existing `rg-clientflow-demo` group in normal mode. It
+   registers the required resource providers, verifies the North Central US
+   `Standard_B1ms` PostgreSQL capability, offer restriction, and Burstable quota,
+   creates the
+   group, base environment, and a zero-minimum-replica placeholder app with
+   ingress disabled. It reads the app's outbound IPv4 addresses, restricts
+   database and storage ingress to those addresses, and creates the PostgreSQL
+   server, storage account, migration job, and GitHub OIDC identity while
+   replacing the placeholder with the real application. Missing or malformed
+   egress addresses stop provisioning before database and storage creation. The
    registry token and generated database password are stored as Container Apps
    secrets; neither is printed. Temporary credential files are removed when
    the script exits.
@@ -68,11 +72,90 @@ The public sample site is
 Contact-template content and its contact form is disabled. The CRM login is
 not a production account system; see the [auth spec](../specs/auth.md).
 
+## Recover an incomplete bootstrap
+
+If provisioning stops after creating only `clientflow-logs`, `clientflow-env`,
+and optionally the private placeholder `clientflow-web`, update the checkout to
+the reviewed provisioning fix and run:
+
+```bash
+bash infra/provision.sh --resume-bootstrap
+```
+
+Recovery verifies the exact resource names and types, region, project tags,
+and original unexpired lifetime before changing anything. An existing app must
+still use the Microsoft placeholder with ingress disabled, no registry or
+application secrets, and zero minimum replicas. Unexpected resources or an
+already configured app require investigation; do not delete or overwrite them
+to force recovery. The original expiry remains unchanged. Enter the registry
+credential again at the hidden prompt; failed-run temporary credentials are
+removed and are not recovered from history.
+
+After recovery, complete the production variable and CI steps above. Confirm
+the `Expire Azure student demo` workflow is enabled and all expiry variables
+are present; a bootstrap alone does not enable automatic cleanup. Check the
+public demo and database health, and verify storage access under the existing
+firewall rules. If restricted connectivity fails, stop for review rather than
+opening database or storage ingress.
+
+The bootstrap template explicitly requests Standard workload-profiles mode
+with only the Consumption profile. If Azure rejects correction of an existing
+Express environment, stop and review environment replacement; do not switch
+the application to single-revision mode or remove the migration job. Deleting
+an existing environment requires separate approval after its resources and
+data have been inventoried.
+
+## Recover a failed database allocation
+
+A capabilities or quota preflight is not an allocation guarantee. If the
+application deployment fails before creating PostgreSQL and the migration job,
+the explicitly reviewed recovery path is:
+
+```bash
+bash infra/provision.sh --resume-application
+```
+
+This mode requires the original workspace, Standard Consumption environment,
+private bootstrap app, storage account, and GitHub identity to match the failed
+deployment's nonsecret parameters and original expiry. It verifies the storage
+firewall and GitHub federation/Contributor assignment and refuses any existing
+database, migration job, configured app, or unexpected resource. It does not
+delete resources or data, reset storage keys, or widen identity permissions.
+Fresh credentials are entered through the hidden prompt.
+
+Only PostgreSQL is allocated in North Central US; all other resources remain
+in West US 3. B1ms, 32-GB storage, and original expiry remain unchanged. See
+[ADR-0020](../adr/0020-student-demo-cross-region-database.md). The script has no
+automatic region or tier fallback if this allocation also fails. Complete the
+same connectivity, site, production-variable, and expiry verification steps
+after successful recovery.
+
 ## Expiry
 
 The `Expire Azure student demo` workflow checks the UTC expiry daily. At or
 after the recorded 30-day expiry, it deletes the app, migration job, database,
 storage account, Container Apps environment, monitoring workspace, GitHub
-identity, and its resource-group role assignment, then disables its own
-schedule. The empty resource group remains because the deployment identity is
-not granted subscription-level permissions.
+identity. It disables its schedule after billable-resource deletion and reports
+the remaining role assignment as an owner action. The empty resource group
+remains; GitHub retains only Contributor permissions and cannot remove role
+assignments. See [ADR-0019](../adr/0019-student-demo-expiry-role-cleanup.md).
+
+After the workflow completes, sign in as an Azure owner or authorized role
+administrator. Use the assignment name from the production
+`AZURE_ROLE_ASSIGNMENT_NAME` variable or the workflow's owner-cleanup message:
+
+```bash
+az account set --subscription "Azure for Students"
+az resource list --resource-group rg-clientflow-demo --output table
+az role assignment delete \
+  --name "<AZURE_ROLE_ASSIGNMENT_NAME>" \
+  --scope "/subscriptions/<AZURE_SUBSCRIPTION_ID>/resourceGroups/rg-clientflow-demo"
+az role assignment list \
+  --scope "/subscriptions/<AZURE_SUBSCRIPTION_ID>/resourceGroups/rg-clientflow-demo" \
+  --fill-principal-name false \
+  --query "[?name=='<AZURE_ROLE_ASSIGNMENT_NAME>'].name" --output json
+```
+
+The resource list must be empty and the final assignment query must return
+`[]` before reporting full resource and metadata cleanup. Deleting the identity
+prevents new authentication, but existing tokens can remain valid until expiry.
