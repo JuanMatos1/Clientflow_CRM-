@@ -3,6 +3,12 @@ targetScope = 'resourceGroup'
 @description('Azure region for the project resources.')
 param location string = resourceGroup().location
 
+@description('Approved B1ms database region; the other resources remain in the app region.')
+@allowed([
+  'northcentralus'
+])
+param databaseLocation string = 'northcentralus'
+
 param environmentName string
 param environmentOutboundIpAddresses array
 param containerAppName string
@@ -26,7 +32,7 @@ resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' existing 
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2022-12-01' = {
   name: postgresServerName
-  location: location
+  location: databaseLocation
   tags: {
     project: 'clientflow'
     expiresOn: expiresOn

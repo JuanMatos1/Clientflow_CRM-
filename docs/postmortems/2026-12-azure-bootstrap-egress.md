@@ -22,6 +22,13 @@ promotion and a one-shot migration job. The existing environment reported
 Express mode, and Azure rejected bootstrap app creation with
 `ExpressMultiRevisionModeNotSupported` during the recovery drill.
 
+After the Standard environment and private app were successfully provisioned,
+the actual PostgreSQL B1ms allocation returned `SkuNotAvailable` in West US 3.
+The capabilities listing and unused regional quota did not guarantee an
+allocation. Storage and the deployment identity had already been created by
+independent template resources, while the database and migration job remained
+absent. The human approved North Central US for PostgreSQL in ADR-0020.
+
 ## Root cause
 
 The script queried `properties.outboundIpAddresses` on the managed environment,
@@ -43,6 +50,13 @@ preserves revision and migration-job support; guarded bootstrap recovery
 preserves the original expiry and refuses unexpected resources or a configured
 application.
 
+Application recovery also verifies the failed deployment's nonsecret names,
+original expiry, exact inventory, private app, storage firewall, and existing
+GitHub trust before reusing the partial application state. Only PostgreSQL
+changes region; no automatic larger tier or additional fallback is selected.
+Database password generation includes the character classes required by Azure
+while retaining 256 bits of random data.
+
 ## Why our defenses missed it
 
 The previous checks proved shell and Bicep syntax, the PostgreSQL SKU query,
@@ -59,6 +73,12 @@ real provisioner against a recording mock Azure CLI: empty, malformed, and
 invalid egress responses cannot reach application deployment, and valid app
 IPs reach the firewall parameter unchanged. Validation tests also reject
 expired or foreign bootstrap state and configured applications.
+
+Application-resume tests additionally reject existing databases and jobs,
+changed storage or identity configuration, insufficient quota, and altered
+expiry or names. Static expiry-permission review found that Contributor cannot
+delete its own role assignment; the approved ADR-0019 keeps permissions narrow
+and makes that metadata cleanup an explicit owner action.
 
 The recovery drill must verify live database and storage connectivity under
 the existing allowlists and confirm scheduled expiry before deployment is

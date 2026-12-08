@@ -26,4 +26,6 @@ that supersedes the old one.
 | 0016 | [Reusable public business templates with a private owner inbox](0016-business-website-templates.md) | Accepted |
 | 0017 | [Owner self-service signup and website ownership](0017-owner-self-service-signup.md) | Accepted |
 | 0018 | [Local-only unverified owner signup for demos](0018-local-demo-owner-signup.md) | Accepted |
+| 0019 | [Student demo expiry keeps Contributor permissions and reports owner role cleanup](0019-student-demo-expiry-role-cleanup.md) | Accepted |
+| 0020 | [Student demo PostgreSQL in North Central US with guarded application recovery](0020-student-demo-cross-region-database.md) | Accepted |
 EOF

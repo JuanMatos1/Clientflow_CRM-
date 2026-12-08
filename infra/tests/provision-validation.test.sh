@@ -64,7 +64,7 @@ done
 temporary=$(mktemp -d)
 trap 'rm -rf -- "$temporary"' EXIT
 mkdir "$temporary/bin"
-export AZ_TEST_LOG="$temporary/azure.log" AZ_TEST_IPS="$temporary/ips.json"
+export AZ_TEST_LOG="$temporary/azure.log" AZ_TEST_IPS="$temporary/ips.json" AZ_TEST_PARAMS="$temporary/parameters.json"
 cat > "$temporary/bin/az" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -72,17 +72,38 @@ printf '%s\n' "$*" >> "$AZ_TEST_LOG"
 case "$*" in
   'account set '*) ;;
   'account show '*) echo test-subscription ;;
-  'group exists '*) echo false ;;
+  'group exists '*) if [[ "${AZ_TEST_MODE:-}" == application ]]; then echo true; else echo false; fi ;;
+  'group show '*) cat "$AZ_TEST_GROUP" ;;
+  'resource list '*) cat "$AZ_TEST_RESOURCES" ;;
+  'deployment group show '*) cat "$AZ_TEST_FAILED" ;;
+  'postgres flexible-server list '*) cat "$AZ_TEST_SERVERS" ;;
+  'containerapp job list '*) cat "$AZ_TEST_JOBS" ;;
+  'identity show '*) cat "$AZ_TEST_IDENTITY" ;;
+  'role assignment list '*) cat "$AZ_TEST_ROLES" ;;
+  'rest --method get --url '*'/capabilities?'*)
+    printf '{"value":[{"supportedFeatures":[{"name":"OfferRestricted","status":"%s"}]}]}' "${AZ_TEST_OFFER:-Disabled}" ;;
+  'rest --method get --url '*'/usages?'*)
+    printf '{"value":[{"name":{"value":"standardBSFamily"},"limit":%s,"currentValue":0}]}' "${AZ_TEST_QUOTA:-8}" ;;
+  'rest --method get --url '*'/managedEnvironments/'*) cat "$AZ_TEST_ENVIRONMENT" ;;
+  'rest --method get --url '*'/storageAccounts/'*) cat "$AZ_TEST_STORAGE" ;;
+  'rest --method get --url '*'/federatedIdentityCredentials/'*) cat "$AZ_TEST_FEDERATION" ;;
   'provider register '*) ;;
   'provider show '*) echo Registered ;;
   'postgres flexible-server list-skus '*) echo true ;;
   'group create '*) ;;
   'deployment group create --name clientflow-bootstrap '*) ;;
-  'containerapp show '*) printf '%s' "$AZ_TEST_RESPONSE" ;;
+  'containerapp show '*)
+    if [[ "${AZ_TEST_MODE:-}" == application && "$*" != *'--query properties.outboundIpAddresses'* ]]; then
+      cat "$AZ_TEST_APP"
+    else
+      printf '%s' "$AZ_TEST_RESPONSE"
+    fi ;;
   'deployment group create --name clientflow-application '*)
     while (( $# )); do
       if [[ "$1" == '--parameters' ]]; then
         jq '.parameters.environmentOutboundIpAddresses.value' "${2#@}" > "$AZ_TEST_IPS"
+        jq -e '.parameters.databaseAdminPassword.value | length >= 8 and length <= 128 and test("[A-Z]") and test("[a-z]") and test("[0-9]")' "${2#@}" >/dev/null
+        jq '.parameters | {location:.location.value,databaseLocation:.databaseLocation.value,expiresOn:.expiresOn.value,postgresServerName:.postgresServerName.value,storageAccountName:.storageAccountName.value}' "${2#@}" > "$AZ_TEST_PARAMS"
         exit 42
       fi
       shift
@@ -124,4 +145,5 @@ for response in '' null '[]' 'malformed' '["0.0.0.0"]' '["20.1.2.999"]' '["20.1.
     exit 1
   fi
 done
+source "$(dirname "${BASH_SOURCE[0]}")/application-recovery-cases.sh"
 echo 'Provisioning validation tests passed.'
