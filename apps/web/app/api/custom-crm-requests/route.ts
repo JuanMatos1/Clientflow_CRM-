@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../request-origin";
 import { apiError, CustomCrmRequest, submitCustomCrmRequest } from "@project/domain";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,7 @@ const failure = (code: string, message: string, status: number) => Response.json
 );
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return failure("FORBIDDEN", "Submit this request from the Clientflow website.", 403);
   }
   const reader = request.body?.getReader();

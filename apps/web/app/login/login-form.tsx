@@ -33,7 +33,7 @@ type TestAccount = { email: string; password: string };
  * Browser form for choosing Developer or Business owner and entering credentials. Submits JSON to
  * /api/auth/login, displays errors, and navigates to the server-selected destination.
  */
-export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemoSignup = false, unavailable = false }: { testAccounts?: Record<AccountType, TestAccount>; websiteTestAccounts?: (TestAccount & { label: string })[]; allowDemoSignup?: boolean; unavailable?: boolean }) {
+export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemoSignup = false, unavailable = false, showClassroomNotice = false }: { testAccounts?: Record<AccountType, TestAccount>; websiteTestAccounts?: (TestAccount & { label: string })[]; allowDemoSignup?: boolean; unavailable?: boolean; showClassroomNotice?: boolean }) {
   const router = useRouter();
   const [accountType, setAccountType] = useState<AccountType>("developer");
   const [email, setEmail] = useState("");
@@ -61,7 +61,7 @@ export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemo
   }
 
   return (
-    <main className="fixed inset-0 grid min-h-screen overflow-y-auto bg-[#f5f7fb] text-slate-900 lg:grid-cols-2">
+    <main style={showClassroomNotice ? { top: "3rem", minHeight: "calc(100vh - 3rem)" } : undefined} className="fixed inset-0 grid min-h-screen overflow-y-auto bg-[#f5f7fb] text-slate-900 lg:grid-cols-2">
       <section className="relative flex min-h-[320px] flex-col justify-between overflow-hidden bg-[#172b4d] px-7 py-8 text-white sm:px-12 sm:py-10 lg:min-h-screen lg:px-16 lg:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border border-white/10" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-cyan-300/10 blur-3xl" />

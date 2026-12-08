@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../../request-origin";
 /*
  * Code guide: apps/web/app/api/sites/[businessId]/contact/route.ts
  * POST /api/sites/[businessId]/contact: public website contact submission. Checks same origin, a configured
@@ -31,7 +32,7 @@ const failure = (code: string, message: string, status: number) => Response.json
  * without sending email.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ businessId: string }> }) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) return failure("FORBIDDEN", "Submit this request from the business website.", 403);
+  if (!isSameOrigin(request)) return failure("FORBIDDEN", "Submit this request from the business website.", 403);
   const { businessId } = await params;
   try {
     if (!await getPublicWebsite(businessId)) return failure("NOT_FOUND", "Website not found", 404);

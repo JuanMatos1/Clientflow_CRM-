@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../../request-origin";
 import { currentUserId } from "@project/auth";
 import { getBakeryOwner } from "@project/domain";
 import { MAX_WEBSITE_IMAGE_BYTES, uploadBakeryProductImage, websiteImageExtension } from "@project/services";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request, { params }: { params: Promise<{ businessId: string }> }) {
   const userId = await currentUserId();
   if (!userId) return Response.json({ error: { code: "UNAUTHENTICATED", message: "Sign in to continue." } }, { status: 401 });
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return Response.json({ error: { code: "FORBIDDEN", message: "Upload the image from the product form." } }, { status: 403 });
   }
   try {
