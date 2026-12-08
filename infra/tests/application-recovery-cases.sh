@@ -19,7 +19,7 @@ jq '.properties.provisioningState="Succeeded"' <<< "$app" > "$AZ_TEST_APP"
 echo '{"properties":{"provisioningState":"Succeeded","environmentMode":"WorkloadProfiles","workloadProfiles":[{"name":"Consumption","workloadProfileType":"Consumption"}]}}' > "$AZ_TEST_ENVIRONMENT"
 echo '{"kind":"StorageV2","sku":{"name":"Standard_LRS"},"properties":{"allowBlobPublicAccess":false,"allowSharedKeyAccess":true,"supportsHttpsTrafficOnly":true,"minimumTlsVersion":"TLS1_2","networkAcls":{"defaultAction":"Deny","bypass":"AzureServices","ipRules":[{"action":"Allow","value":"20.1.2.3"}]}}}' > "$AZ_TEST_STORAGE"
 echo '{"name":"clientflow-github","principalId":"test-principal"}' > "$AZ_TEST_IDENTITY"
-echo '{"properties":{"issuer":"https://token.actions.githubusercontent.com","subject":"repo:JuanMatos1/Clientflow_CRM-:environment:production","audiences":["api://AzureADTokenExchange"]}}' > "$AZ_TEST_FEDERATION"
+echo '{"properties":{"issuer":"https://token.actions.githubusercontent.com","subject":"repo:JuanMatos1@74882386/Clientflow_CRM-@1488606452:environment:production","audiences":["api://AzureADTokenExchange"]}}' > "$AZ_TEST_FEDERATION"
 echo '[{"principalId":"test-principal","scope":"/subscriptions/test-subscription/resourceGroups/rg-clientflow-demo","roleDefinitionId":"/subscriptions/test-subscription/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c"}]' > "$AZ_TEST_ROLES"
 echo '[]' > "$AZ_TEST_SERVERS"
 echo '[]' > "$AZ_TEST_JOBS"
@@ -56,6 +56,9 @@ for entry in \
   'storage.json|.properties.networkAcls.defaultAction="Allow"' \
   'storage.json|.properties.networkAcls.ipRules=[{action:"Allow",value:"40.1.2.3"}]' \
   'federation.json|.properties.subject="repo:foreign/repo:environment:production"' \
+  'federation.json|.properties.subject="repo:JuanMatos1/Clientflow_CRM-:environment:production"' \
+  'federation.json|.properties.subject="repo:JuanMatos1@1/Clientflow_CRM-@1488606452:environment:production"' \
+  'federation.json|.properties.subject="repo:JuanMatos1@74882386/Clientflow_CRM-@1:environment:production"' \
   'roles.json|.[0].roleDefinitionId="/owner"'; do
   fixture="${entry%%|*}"
   mutation="${entry#*|}"

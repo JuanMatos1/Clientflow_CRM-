@@ -170,6 +170,31 @@ attempt exhausts this approval. Do not remove resources to force a guard to pass
 Complete the same connectivity, site, production-variable, and expiry checks
 after successful recovery.
 
+## Repair an immutable GitHub OIDC subject mismatch
+
+If Azure login returns `AADSTS700213`, compare the reported subject with
+`gh api repos/JuanMatos1/Clientflow_CRM-/actions/oidc/customization/sub` and the
+repository's numeric IDs. This repository uses immutable subjects, so the
+expected production subject is
+`repo:JuanMatos1@74882386/Clientflow_CRM-@1488606452:environment:production`.
+The legacy name-only subject does not match. See
+[GitHub's OIDC reference](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims).
+
+As the Azure owner, update only the existing production credential:
+
+```bash
+az identity federated-credential update --resource-group rg-clientflow-demo \
+  --identity-name clientflow-github --name github-production \
+  --issuer https://token.actions.githubusercontent.com \
+  --audiences api://AzureADTokenExchange \
+  --subject 'repo:JuanMatos1@74882386/Clientflow_CRM-@1488606452:environment:production' \
+  --output none
+```
+
+Verify the exact subject, issuer, and audience, then rerun the failed deployment
+job. Do not alter GitHub's subject format, add wildcards, create another identity,
+or expand its Contributor scope. The same correction restores expiry login.
+
 ## Expiry
 
 The `Expire Azure student demo` workflow checks the UTC expiry daily. At or

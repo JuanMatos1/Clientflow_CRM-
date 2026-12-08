@@ -63,6 +63,12 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   from temporary files when provisioning exits.
 - CI publishes images with its scoped `GITHUB_TOKEN`; Azure pulls private
   images using the separately provisioned read-only package credential.
+- Azure's production federation matches GitHub's immutable OIDC subject exactly:
+  `repo:JuanMatos1@74882386/Clientflow_CRM-@1488606452:environment:production`,
+  with the GitHub issuer and `api://AzureADTokenExchange` audience. Repository
+  IDs come from GitHub's repository/OIDC configuration; no wildcard or name-only
+  fallback broadens the intended repository's access. The same resource-group
+  Contributor identity serves deployment and expiry.
 - `PG_POOL_MAX=1` against the shared class Postgres — connection etiquette.
 - A one-shot Container Apps Job applies migrations and upserts the fictional
   public demo business before the web revision is staged. The demo has no user

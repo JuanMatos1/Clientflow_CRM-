@@ -76,7 +76,7 @@ valid_recovery_identity() {
     $identity.name == "clientflow-github" and
     ($identity.principalId | type == "string" and length > 0) and
     $federation.properties.issuer == "https://token.actions.githubusercontent.com" and
-    $federation.properties.subject == "repo:JuanMatos1/Clientflow_CRM-:environment:production" and
+    $federation.properties.subject == "repo:JuanMatos1@74882386/Clientflow_CRM-@1488606452:environment:production" and
     $federation.properties.audiences == ["api://AzureADTokenExchange"] and
     ([$roles[] | select(.principalId == $identity.principalId)] | length) == 1 and
     all($roles[] | select(.principalId == $identity.principalId);
