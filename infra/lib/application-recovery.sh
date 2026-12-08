@@ -4,7 +4,7 @@
 valid_application_parameters() {
   jq -e --arg expires "$2" '
     .state == "Failed" and .expiresOn == $expires and .location == "westus3" and
-    (.databaseLocation == null or .databaseLocation == "westus3" or .databaseLocation == "northcentralus") and
+    (.databaseLocation == null or .databaseLocation == "westus3" or .databaseLocation == "northcentralus" or .databaseLocation == "centralus") and
     .environmentName == "clientflow-env" and .containerAppName == "clientflow-web" and
     .migrationJobName == "clientflow-migrate" and .githubIdentityName == "clientflow-github" and
     .githubRepository == "JuanMatos1/Clientflow_CRM-" and .databaseAdminLogin == "clientflowadmin" and
@@ -13,6 +13,23 @@ valid_application_parameters() {
     (.image | test("^ghcr\\.io/juanmatos1/clientflow-crm:[A-Za-z0-9_.-]+$"))
   ' >/dev/null 2>&1 <<< "$1" &&
     valid_outbound_ips "$(jq -c '.outboundIps' <<< "$1")"
+}
+
+valid_database_region_recovery() {
+  jq -ne --argjson previous "$1" --arg region "$2" --argjson failures "$3" '
+    def capacity_error:
+      (.code | IN("RegionalAllocationFailed", "AllocationFailed", "ZonalAllocationFailed", "SkuNotAvailable")) or
+      ((.code | IN("DeploymentFailed", "ResourceDeploymentFailure")) and
+       (.details | type == "array" and length > 0) and all(.details[]; capacity_error));
+    if $region == "centralus" then
+      ($previous.databaseLocation == null or $previous.databaseLocation == "westus3" or
+       $previous.databaseLocation == "northcentralus")
+    elif $region == "canadacentral" then
+      $previous.databaseLocation == "centralus" and
+      ($failures | type == "array" and length == 1) and
+      $failures[0].state == "Failed" and ($failures[0].error | capacity_error)
+    else false end
+  ' >/dev/null 2>&1
 }
 
 valid_application_resources() {

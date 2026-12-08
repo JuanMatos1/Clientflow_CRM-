@@ -13,7 +13,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   `main`; the deploy job requires GitHub OIDC variables and checks the
   deployment expiry before touching Azure.
 - The student demo's app resources are provisioned in West US 3 and PostgreSQL
-  in North Central US. Before creating resources, the provisioner checks the
+  in Central US, with one explicitly selected Canada Central recovery attempt
+  permitted only after a verified Central US capacity failure. Before creating resources, the provisioner checks the
   database region's B1ms capabilities, offer restriction, and available
   Burstable quota. Metadata success does not reserve allocation capacity.
 - Bootstrap creates the workspace, environment, and `clientflow-web` using a
@@ -40,6 +41,11 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   configuration, and preserves resource names, storage data, keys, and expiry.
   It skips bootstrap redeployment and requests fresh credentials. Unexpected or
   already configured application state stops recovery before writes.
+- `--database-region` accepts only `centralus` (the default) or `canadacentral`.
+  Canada Central requires application-resume mode, a failed Central US database
+  operation with an approved capacity/SKU error, and all existing recovery
+  checks. A failed Central US attempt cannot be repeated; a failed Canada
+  Central attempt exhausts recovery. The script never loops through regions.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
@@ -89,7 +95,7 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 | GHCR token expires or is revoked | future image pulls fail until the app and migration job credentials are updated |
 | app outbound IPs are empty or invalid | provisioning stops before database and storage creation; firewalls are never widened |
 | bootstrap recovery finds unexpected resources or expired tags | recovery stops before changing resources |
-| PostgreSQL allocation returns `SkuNotAvailable` after preflight | provisioning stops; no tier upgrade or unreviewed region fallback occurs |
+| PostgreSQL allocation fails after preflight | provisioning stops; only the explicitly approved and verified Canada Central capacity fallback is permitted after Central US; no tier upgrade occurs |
 
 ## Constraints & decisions
 
@@ -103,10 +109,12 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - Container Apps consumption, min replicas 0 (scale-to-zero is the default
   posture); anything needing always-on gets its own discussion.
 - West US 3 is used because the Azure for Students subscription restricts
-  provisioning in East US. PostgreSQL uses North Central US because West US 3
-  rejects the approved B1ms allocation. The demo retains B1ms and 32-GB storage;
+  provisioning in East US. PostgreSQL uses Central US because West US 3 rejects
+  B1ms and North Central US lacks allocation capacity. Canada Central is the
+  single bounded fallback. The demo retains B1ms and 32-GB storage;
   cross-region database calls add latency and can incur transfer usage. See
-  [ADR-0020](../adr/0020-student-demo-cross-region-database.md).
+  [ADR-0021](../adr/0021-student-demo-bounded-region-recovery.md), which partially
+  supersedes [ADR-0020](../adr/0020-student-demo-cross-region-database.md).
 - Database passwords retain 256 bits of random data and include uppercase,
   lowercase, and digits for Azure complexity requirements, using URI-safe
   characters so the generated PostgreSQL connection string remains valid.
@@ -124,6 +132,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   expiry/name preservation, database-region forwarding, password complexity,
   and rejection of existing databases/jobs, changed firewall or identity
   configuration, and insufficient quota.
+- Region-recovery tests reject unsupported or exhausted regions, nonterminal
+  deployment records, and Canada fallback without a verified Central US
+  capacity error. Both permitted targets preserve original names and expiry.
 - Both Bicep templates build and `bash -n infra/provision.sh` passes. The Azure
   recovery drill resumes a workspace-and-environment bootstrap, preserves its
   expiry, obtains app egress addresses, and verifies database and storage

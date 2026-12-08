@@ -28,4 +28,5 @@ that supersedes the old one.
 | 0018 | [Local-only unverified owner signup for demos](0018-local-demo-owner-signup.md) | Accepted |
 | 0019 | [Student demo expiry keeps Contributor permissions and reports owner role cleanup](0019-student-demo-expiry-role-cleanup.md) | Accepted |
 | 0020 | [Student demo PostgreSQL in North Central US with guarded application recovery](0020-student-demo-cross-region-database.md) | Accepted |
+| 0021 | [Bounded student demo database recovery in Central US and Canada Central](0021-student-demo-bounded-region-recovery.md) | Accepted |
 EOF

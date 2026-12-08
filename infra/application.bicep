@@ -5,9 +5,10 @@ param location string = resourceGroup().location
 
 @description('Approved B1ms database region; the other resources remain in the app region.')
 @allowed([
-  'northcentralus'
+  'centralus'
+  'canadacentral'
 ])
-param databaseLocation string = 'northcentralus'
+param databaseLocation string = 'centralus'
 
 param environmentName string
 param environmentOutboundIpAddresses array

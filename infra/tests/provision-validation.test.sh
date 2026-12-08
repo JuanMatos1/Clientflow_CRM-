@@ -76,6 +76,7 @@ case "$*" in
   'group show '*) cat "$AZ_TEST_GROUP" ;;
   'resource list '*) cat "$AZ_TEST_RESOURCES" ;;
   'deployment group show '*) cat "$AZ_TEST_FAILED" ;;
+  'deployment operation group list '*) cat "$AZ_TEST_ALLOCATION_FAILURES" ;;
   'postgres flexible-server list '*) cat "$AZ_TEST_SERVERS" ;;
   'containerapp job list '*) cat "$AZ_TEST_JOBS" ;;
   'identity show '*) cat "$AZ_TEST_IDENTITY" ;;
