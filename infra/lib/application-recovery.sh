@@ -3,13 +3,16 @@
 
 valid_application_parameters() {
   jq -e --arg expires "$2" '
+    (.storageAccountName | ltrimstr("clientflowdemo")) as $suffix |
     .state == "Failed" and .expiresOn == $expires and .location == "westus3" and
     (.databaseLocation == null or .databaseLocation == "westus3" or .databaseLocation == "northcentralus" or .databaseLocation == "centralus") and
     .environmentName == "clientflow-env" and .containerAppName == "clientflow-web" and
     .migrationJobName == "clientflow-migrate" and .githubIdentityName == "clientflow-github" and
     .githubRepository == "JuanMatos1/Clientflow_CRM-" and .databaseAdminLogin == "clientflowadmin" and
-    (.postgresServerName | test("^clientflow-pg-[a-f0-9]{8}$")) and
-    .storageAccountName == ("clientflowdemo" + (.postgresServerName | ltrimstr("clientflow-pg-"))) and
+    (.storageAccountName | test("^clientflowdemo[a-f0-9]{8}$")) and
+    ((.postgresServerName == ("clientflow-pg-" + $suffix) and
+      (.databaseLocation == null or .databaseLocation == "westus3" or .databaseLocation == "northcentralus")) or
+     (.databaseLocation == "centralus" and .postgresServerName == ("clientflow-pg-" + $suffix + "-cus"))) and
     (.image | test("^ghcr\\.io/juanmatos1/clientflow-crm:[A-Za-z0-9_.-]+$"))
   ' >/dev/null 2>&1 <<< "$1" &&
     valid_outbound_ips "$(jq -c '.outboundIps' <<< "$1")"

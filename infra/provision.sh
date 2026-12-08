@@ -121,8 +121,14 @@ fi
 
 if [[ "$resume_mode" != "application" ]]; then
   suffix=$(openssl rand -hex 4)
-  postgres_server_name="clientflow-pg-${suffix}"
   storage_account_name="clientflowdemo${suffix}"
+else
+  suffix="${storage_account_name#clientflowdemo}"
+fi
+if [[ "$database_location" == centralus ]]; then
+  postgres_server_name="clientflow-pg-${suffix}-cus"
+else
+  postgres_server_name="clientflow-pg-${suffix}-cac"
 fi
 database_admin_login="clientflowadmin"
 
@@ -172,6 +178,15 @@ quota=$(az rest --method get --url "https://management.azure.com/subscriptions/$
 if ! jq -e 'any(.value[0].supportedFeatures[]; .name == "OfferRestricted" and .status == "Disabled")' >/dev/null <<< "$capabilities" ||
    ! jq -e 'any(.value[]; .name.value == "standardBSFamily" and (.limit - .currentValue >= 1))' >/dev/null <<< "$quota"; then
   echo 'Database offer restriction or Burstable quota preflight failed; no project resources were created.' >&2
+  exit 1
+fi
+
+name_available=$(az rest --method post \
+  --url "https://management.azure.com/subscriptions/${subscription_id}/providers/Microsoft.DBforPostgreSQL/checkNameAvailability?api-version=2024-08-01" \
+  --body "$(jq -nc --arg name "$postgres_server_name" '{name:$name,type:"Microsoft.DBforPostgreSQL/flexibleServers"}')" \
+  --query nameAvailable --output tsv)
+if [[ "$name_available" != true ]]; then
+  echo 'The approved regional database name is unavailable; no allocation was attempted.' >&2
   exit 1
 fi
 

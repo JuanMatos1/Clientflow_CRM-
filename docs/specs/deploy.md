@@ -38,7 +38,11 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   app, storage account, and GitHub identity, with no database or migration job.
   It validates names and expiry against the failed deployment's nonsecret
   parameters, verifies the existing storage allowlist and Contributor/federation
-  configuration, and preserves resource names, storage data, keys, and expiry.
+  configuration, and preserves existing resource names, storage data, keys,
+  and expiry. PostgreSQL uses a distinct name derived from the validated storage
+  suffix and target region (`-cus` or `-cac`) to avoid stranded location/name
+  associations from failed allocations. Legacy and regional failed-record names
+  must match their suffix and recorded region. The target name must be available.
   It skips bootstrap redeployment and requests fresh credentials. Unexpected or
   already configured application state stops recovery before writes.
 - `--database-region` accepts only `centralus` (the default) or `canadacentral`.
@@ -115,6 +119,10 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   cross-region database calls add latency and can incur transfer usage. See
   [ADR-0021](../adr/0021-student-demo-bounded-region-recovery.md), which partially
   supersedes [ADR-0020](../adr/0020-student-demo-cross-region-database.md).
+- Distinct database names follow
+  [ADR-0022](../adr/0022-student-demo-regional-database-names.md). Before each
+  approved attempt, the production `AZURE_POSTGRES_SERVER` variable targets the
+  selected name so expiry can clean up any server created by that attempt.
 - Database passwords retain 256 bits of random data and include uppercase,
   lowercase, and digits for Azure complexity requirements, using URI-safe
   characters so the generated PostgreSQL connection string remains valid.
@@ -135,6 +143,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - Region-recovery tests reject unsupported or exhausted regions, nonterminal
   deployment records, and Canada fallback without a verified Central US
   capacity error. Both permitted targets preserve original names and expiry.
+  Database names are the explicit exception: tests verify exact region/suffix
+  mapping, occupied-name rejection, and preservation of existing storage names.
 - Both Bicep templates build and `bash -n infra/provision.sh` passes. The Azure
   recovery drill resumes a workspace-and-environment bootstrap, preserves its
   expiry, obtains app egress addresses, and verifies database and storage

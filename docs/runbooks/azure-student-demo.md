@@ -123,6 +123,29 @@ database, migration job, configured app, or unexpected resource. It does not
 delete resources or data, reset storage keys, or widen identity permissions.
 Fresh credentials are entered through the hidden prompt.
 
+Before an approved attempt, set the production `AZURE_POSTGRES_SERVER` variable
+to the selected regional database name and verify its value. For the existing
+`clientflowdemod4f671d6` storage account, Central US uses
+`clientflow-pg-d4f671d6-cus`; the conditional Canada fallback uses
+`clientflow-pg-d4f671d6-cac`. Only the database name changes; all existing
+resource names remain unchanged. The script derives this suffix from validated
+storage state, validates the prior database name against its recorded region,
+and checks target-name availability. See
+[ADR-0022](../adr/0022-student-demo-regional-database-names.md).
+
+```bash
+gh variable set AZURE_POSTGRES_SERVER --env production \
+  --repo JuanMatos1/Clientflow_CRM- --body clientflow-pg-d4f671d6-cus
+gh variable list --env production --repo JuanMatos1/Clientflow_CRM-
+```
+
+Before the Canada fallback, verify the Central US server is absent, then set
+and verify the variable with the `-cac` name instead. Do not delete resources
+to clear a stranded name/location association. If Azure reports
+`InvalidResourceLocation` while direct server lookup returns `ResourceNotFound`,
+the regional-name strategy avoids reusing that identity; such a validation
+failure is not evidence of a completed database allocation.
+
 Only PostgreSQL is allocated in Central US; all other resources remain in
 West US 3. B1ms, 32-GB storage, the $25 student-credit budget, and original expiry
 remain unchanged. See [ADR-0021](../adr/0021-student-demo-bounded-region-recovery.md).

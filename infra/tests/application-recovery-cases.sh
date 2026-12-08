@@ -34,7 +34,7 @@ run_application_recovery() {
 
 run_application_recovery
 [[ "$status" == 42 ]]
-jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "centralus" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
+jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "centralus" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd-cus" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
 if grep -q 'deployment group create --name clientflow-bootstrap' "$AZ_TEST_LOG"; then
   echo 'FAIL: application recovery redeployed the existing bootstrap' >&2
   exit 1
@@ -45,6 +45,8 @@ for entry in \
   'failed.json|.state="Running"' \
   'failed.json|.expiresOn="different"' \
   'failed.json|.storageAccountName="foreign"' \
+  'failed.json|.postgresServerName="clientflow-pg-11223344"' \
+  'failed.json|.postgresServerName="clientflow-pg-aabbccdd-cus"' \
   'resources.json|. + [{name:"foreign"}]' \
   'servers.json|["populated-server"]' \
   'jobs.json|["existing-job"]' \
@@ -81,13 +83,19 @@ for previous_region in northcentralus centralus canadacentral eastus; do
     if grep -Eq 'provider register|deployment group create' "$AZ_TEST_LOG"; then exit 1; fi
   fi
 done
-jq '.databaseLocation="centralus"' "$temporary/original-failed.json" > "$AZ_TEST_FAILED"
+jq '.databaseLocation="centralus" | .postgresServerName="clientflow-pg-aabbccdd-cus"' "$temporary/original-failed.json" > "$AZ_TEST_FAILED"
 for capacity_code in RegionalAllocationFailed AllocationFailed ZonalAllocationFailed SkuNotAvailable; do
   jq -nc --arg code "$capacity_code" '[{state:"Failed",error:{code:$code}}]' > "$AZ_TEST_ALLOCATION_FAILURES"
   run_application_recovery --database-region canadacentral
   [[ "$status" == 42 ]]
-  jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "canadacentral" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
+  jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "canadacentral" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd-cac" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
 done
+export AZ_TEST_NAME_AVAILABLE=false
+run_application_recovery --database-region canadacentral
+[[ "$status" == 1 ]]
+grep -q 'checkNameAvailability' "$AZ_TEST_LOG"
+if grep -q 'deployment group create' "$AZ_TEST_LOG"; then exit 1; fi
+unset AZ_TEST_NAME_AVAILABLE
 echo '[{"state":"Failed","error":{"code":"ResourceDeploymentFailure","details":[{"code":"RegionalAllocationFailed"}]}}]' > "$AZ_TEST_ALLOCATION_FAILURES"
 run_application_recovery --database-region canadacentral
 [[ "$status" == 42 ]]

@@ -81,6 +81,7 @@ case "$*" in
   'containerapp job list '*) cat "$AZ_TEST_JOBS" ;;
   'identity show '*) cat "$AZ_TEST_IDENTITY" ;;
   'role assignment list '*) cat "$AZ_TEST_ROLES" ;;
+  'rest --method post --url '*'/checkNameAvailability?'*) echo "${AZ_TEST_NAME_AVAILABLE:-true}" ;;
   'rest --method get --url '*'/capabilities?'*)
     printf '{"value":[{"supportedFeatures":[{"name":"OfferRestricted","status":"%s"}]}]}' "${AZ_TEST_OFFER:-Disabled}" ;;
   'rest --method get --url '*'/usages?'*)
