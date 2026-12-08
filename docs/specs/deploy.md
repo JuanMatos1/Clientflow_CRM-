@@ -17,9 +17,14 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   100%. A failing smoke test means traffic never shifts.
 - Secrets live in Container Apps settings; `.env.example` documents every
   variable; probes point at /api/health.
-- The GHCR image package is public so Container Apps can pull it without
-  registry credentials; package visibility is set once after the first image
-  is published.
+- The GHCR image package remains private. Provisioning prompts for a GitHub
+  username and classic personal access token with `read:packages`, validates
+  pull access before creating the resource group, and stores the token as a
+  Container Apps secret for both the web app and migration job. The token is
+  passed to Azure as a secure deployment parameter, never printed, and removed
+  from temporary files when provisioning exits.
+- CI publishes images with its scoped `GITHUB_TOKEN`; Azure pulls private
+  images using the separately provisioned read-only package credential.
 - `PG_POOL_MAX=1` against the shared class Postgres — connection etiquette.
 - A one-shot Container Apps Job applies migrations and upserts the fictional
   public demo business before the web revision is staged. The demo has no user
@@ -51,10 +56,18 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 |---|---|
 | broken env in a new revision | smoke fails; old revision keeps traffic |
 | image build fails | CI red; nothing deploys |
+| GHCR token lacks package read access | provisioning stops before creating the resource group |
+| GHCR token expires or is revoked | future image pulls fail until the app and migration job credentials are updated |
 
 ## Constraints & decisions
 
-- GHCR, not ACR — free for public repos.
+- GHCR, not ACR — GitHub currently provides free storage and bandwidth for
+  Container registry images, including private images; this avoids adding an
+  Azure registry to the approved cost estimate. See
+  [GitHub Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
+- The container image stays private; a read-only GHCR credential is stored only
+  in Azure Container Apps secrets so the deployment does not depend on
+  organization-wide public-package settings.
 - Container Apps consumption, min replicas 0 (scale-to-zero is the default
   posture); anything needing always-on gets its own discussion.
 - The worker deploys separately (as a Functions timer when precomputation
