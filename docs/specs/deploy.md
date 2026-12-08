@@ -15,6 +15,18 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - The student demo is provisioned in West US 3. Before creating the resource
   group, the provisioner confirms `Standard_B1ms` is present in the nested
   PostgreSQL flexible-server SKU capabilities for that region.
+- Bootstrap creates the workspace, environment, and `clientflow-web` using a
+  Microsoft placeholder image, disabled ingress, and zero minimum replicas.
+  The provisioner discovers outbound IPs on the app, not the environment,
+  and accepts only a nonempty array of valid IPv4 addresses. It stops before
+  database and storage creation if discovery fails. The application deployment
+  replaces the placeholder in the same app and retains explicit firewall rules.
+- Normal provisioning refuses an existing resource group. The explicit
+  `--resume-bootstrap` mode accepts only the expected West US 3 project group
+  with an unexpired lifetime and its expected workspace, environment, and
+  optional private placeholder app. Foreign, missing, unexpected, or already
+  configured application resources stop recovery before writes. Recovery
+  preserves the original expiry and requests fresh registry credentials.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
@@ -61,6 +73,8 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 | image build fails | CI red; nothing deploys |
 | GHCR token lacks package read access | provisioning stops before creating the resource group |
 | GHCR token expires or is revoked | future image pulls fail until the app and migration job credentials are updated |
+| app outbound IPs are empty or invalid | provisioning stops before database and storage creation; firewalls are never widened |
+| bootstrap recovery finds unexpected resources or expired tags | recovery stops before changing resources |
 
 ## Constraints & decisions
 
@@ -82,6 +96,17 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   [Azure student demo runbook](../runbooks/azure-student-demo.md).
 
 ## Verify
+
+- `bash infra/tests/provision-validation.test.sh` rejects invalid egress
+  addresses, foreign and expired bootstrap state, unexpected resources, and
+  application configurations that must not be overwritten.
+- Both Bicep templates build and `bash -n infra/provision.sh` passes. The Azure
+  recovery drill resumes a workspace-and-environment bootstrap, preserves its
+  expiry, obtains app egress addresses, and verifies database and storage
+  connectivity under the explicit allowlists. Connectivity failures stop for
+  review instead of enabling unrestricted access.
+- Provisioning is complete only after production variables are configured,
+  CI validates `/api/health` and the public demo, and scheduled expiry is enabled.
 
 - `pnpm --filter @project/db test` injects ledger failures into migrations with
   and without historical transaction wrappers, verifies rollback, and retries

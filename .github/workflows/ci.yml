@@ -32,6 +32,9 @@ jobs:
       - name: Generate Prisma client
         run: pnpm prisma:generate
 
+      - name: Validate provisioning failure paths
+        run: bash infra/tests/provision-validation.test.sh
+
       - name: Typecheck
         run: pnpm typecheck
 

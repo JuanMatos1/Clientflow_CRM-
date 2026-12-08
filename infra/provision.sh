@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/provision-validation.sh"
+
+resume_bootstrap=false
+if [[ "${1:-}" == "--resume-bootstrap" ]]; then
+  resume_bootstrap=true
+  shift
+fi
+if (( $# > 1 )); then
+  echo 'Usage: bash infra/provision.sh [--resume-bootstrap] [image]' >&2
+  exit 1
+fi
+
 readonly subscription_name="Azure for Students"
 readonly resource_group="rg-clientflow-demo"
 readonly location="westus3"
@@ -16,11 +28,35 @@ az account set --subscription "$subscription_name"
 subscription_id=$(az account show --query id -o tsv)
 group_exists=$(az group exists --name "$resource_group")
 if [[ "$group_exists" == "true" ]]; then
-  echo "Resource group $resource_group already exists; refusing to create duplicate student resources." >&2
+  if [[ "$resume_bootstrap" != "true" ]]; then
+    echo "Resource group $resource_group already exists; use --resume-bootstrap only for a verified incomplete bootstrap." >&2
+    exit 1
+  fi
+  group_json=$(az group show --name "$resource_group" --output json)
+  if ! valid_bootstrap_group "$group_json" "$(date -u +%s)"; then
+    echo 'Recovery requires the expected project group, region, and unexpired 30-day lifetime.' >&2
+    exit 1
+  fi
+  expires_on=$(jq -r '.tags.expiresOn' <<< "$group_json")
+  resources_json=$(az resource list --resource-group "$resource_group" --output json)
+  if ! valid_bootstrap_resources "$resources_json" "$expires_on"; then
+    echo 'Recovery found missing, foreign, or unexpected resources; no resources were changed.' >&2
+    exit 1
+  fi
+  if jq -e 'any(.[]; .name == "clientflow-web")' >/dev/null <<< "$resources_json"; then
+    bootstrap_app=$(az containerapp show --name "$container_app_name" --resource-group "$resource_group" --output json)
+    if ! valid_bootstrap_app "$bootstrap_app"; then
+      echo 'Recovery refuses to overwrite an app that is not the private bootstrap placeholder.' >&2
+      exit 1
+    fi
+  fi
+elif [[ "$resume_bootstrap" == "true" ]]; then
+  echo 'Recovery requires an existing incomplete bootstrap; use normal provisioning for a new group.' >&2
   exit 1
+else
+  expires_on=$(date -u -d '+30 days' +'%Y-%m-%dT%H:%M:%SZ')
 fi
 
-expires_on=$(date -u -d '+30 days' +'%Y-%m-%dT%H:%M:%SZ')
 suffix=$(openssl rand -hex 4)
 postgres_server_name="clientflow-pg-${suffix}"
 storage_account_name="clientflowdemo${suffix}"
@@ -109,11 +145,13 @@ fi
 rm -f -- "$ghcr_netrc_file"
 ghcr_netrc_file=""
 
-az group create \
-  --name "$resource_group" \
-  --location "$location" \
-  --tags project=clientflow purpose=temporary-student-demo expiresOn="$expires_on" \
-  --output none
+if [[ "$resume_bootstrap" != "true" ]]; then
+  az group create \
+    --name "$resource_group" \
+    --location "$location" \
+    --tags project=clientflow purpose=temporary-student-demo expiresOn="$expires_on" \
+    --output none
+fi
 
 az deployment group create \
   --name clientflow-bootstrap \
@@ -123,17 +161,25 @@ az deployment group create \
     location="$location" \
     workspaceName="$workspace_name" \
     environmentName="$environment_name" \
+    containerAppName="$container_app_name" \
     expiresOn="$expires_on" \
   --only-show-errors \
   --output none
 
-outbound_ips=$(az containerapp env show \
-  --name "$environment_name" \
-  --resource-group "$resource_group" \
-  --query properties.outboundIpAddresses \
-  --output json)
-if [[ "$outbound_ips" == "null" || "$outbound_ips" == "[]" ]]; then
-  echo "Azure did not provide Container Apps outbound IPs; stopping before database and storage creation." >&2
+outbound_ips=""
+for attempt in $(seq 1 30); do
+  outbound_ips=$(az containerapp show \
+    --name "$container_app_name" \
+    --resource-group "$resource_group" \
+    --query properties.outboundIpAddresses \
+    --output json) || outbound_ips=""
+  if valid_outbound_ips "$outbound_ips"; then
+    break
+  fi
+  sleep 10
+done
+if ! valid_outbound_ips "$outbound_ips"; then
+  echo "Azure did not provide valid app outbound IPv4 addresses within 5 minutes; stopping before database and storage creation." >&2
   exit 1
 fi
 

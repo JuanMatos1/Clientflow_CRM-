@@ -40,12 +40,15 @@ workflow removes its Azure resources and data.
 
    The script prompts for the GitHub username and token without echoing the
    token, then validates pull access before creating the resource group. It
-   refuses to reuse an existing `rg-clientflow-demo` group. It registers the
-   required resource providers, verifies the West US 3 `Standard_B1ms`
+   refuses to reuse an existing `rg-clientflow-demo` group in normal mode. It
+   registers the required resource providers, verifies the West US 3 `Standard_B1ms`
    PostgreSQL SKU from the server-edition capability response, creates the
-   group and base environment, restricts database and storage ingress to the
-   Container Apps environment egress addresses, and creates the PostgreSQL
-   server, storage account, app, migration job, and GitHub OIDC identity. The
+   group, base environment, and a zero-minimum-replica placeholder app with
+   ingress disabled. It reads the app's outbound IPv4 addresses, restricts
+   database and storage ingress to those addresses, and creates the PostgreSQL
+   server, storage account, migration job, and GitHub OIDC identity while
+   replacing the placeholder with the real application. Missing or malformed
+   egress addresses stop provisioning before database and storage creation. The
    registry token and generated database password are stored as Container Apps
    secrets; neither is printed. Temporary credential files are removed when
    the script exits.
@@ -67,6 +70,32 @@ The public sample site is
 `https://<container-app-fqdn>/sites/clientflow-public-demo`. It uses fictional
 Contact-template content and its contact form is disabled. The CRM login is
 not a production account system; see the [auth spec](../specs/auth.md).
+
+## Recover an incomplete bootstrap
+
+If provisioning stops after creating only `clientflow-logs`, `clientflow-env`,
+and optionally the private placeholder `clientflow-web`, update the checkout to
+the reviewed provisioning fix and run:
+
+```bash
+bash infra/provision.sh --resume-bootstrap
+```
+
+Recovery verifies the exact resource names and types, region, project tags,
+and original unexpired lifetime before changing anything. An existing app must
+still use the Microsoft placeholder with ingress disabled, no registry or
+application secrets, and zero minimum replicas. Unexpected resources or an
+already configured app require investigation; do not delete or overwrite them
+to force recovery. The original expiry remains unchanged. Enter the registry
+credential again at the hidden prompt; failed-run temporary credentials are
+removed and are not recovered from history.
+
+After recovery, complete the production variable and CI steps above. Confirm
+the `Expire Azure student demo` workflow is enabled and all expiry variables
+are present; a bootstrap alone does not enable automatic cleanup. Check the
+public demo and database health, and verify storage access under the existing
+firewall rules. If restricted connectivity fails, stop for review rather than
+opening database or storage ingress.
 
 ## Expiry
 
