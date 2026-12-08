@@ -3,7 +3,7 @@ set -euo pipefail
 
 readonly subscription_name="Azure for Students"
 readonly resource_group="rg-clientflow-demo"
-readonly location="eastus"
+readonly location="westus3"
 readonly workspace_name="clientflow-logs"
 readonly environment_name="clientflow-env"
 readonly container_app_name="clientflow-web"
@@ -60,9 +60,10 @@ if [[ "$registered" != "true" ]]; then
   exit 1
 fi
 
-sku=$(az postgres flexible-server list-skus --location "$location" \
-  --query "[?name=='Standard_B1ms'].name | [0]" -o tsv)
-if [[ "$sku" != "Standard_B1ms" ]]; then
+sku_available=$(az postgres flexible-server list-skus --location "$location" \
+  --query "contains([0].supportedServerEditions[].supportedServerSkus[].name, 'Standard_B1ms')" \
+  -o tsv)
+if [[ "$sku_available" != "true" ]]; then
   echo "Standard_B1ms PostgreSQL is unavailable in $location; no project resources were created." >&2
   exit 1
 fi
