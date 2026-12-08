@@ -17,7 +17,7 @@ workflow removes its Azure resources and data.
 3. Clone the public repository and run the provisioning script:
 
    ```bash
-   git clone https://github.com/muhammedsanusi-oss/Clientflow_CRM-.git
+   git clone https://github.com/JuanMatos1/Clientflow_CRM-.git
    cd Clientflow_CRM-
    bash infra/provision.sh
    ```
@@ -35,7 +35,7 @@ workflow removes its Azure resources and data.
 
 4. Use the script's output to create the GitHub `production` environment and
    set the listed `AZURE_*` values as **environment variables** for
-   `muhammedsanusi-oss/Clientflow_CRM-`. No Azure client secret or database
+   `JuanMatos1/Clientflow_CRM-`. No Azure client secret or database
    password belongs in GitHub.
 5. Run the `CI` workflow manually on `main`. It publishes the current image,
    applies migrations and the public demo seed, stages the revision at 0%,

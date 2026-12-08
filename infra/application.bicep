@@ -18,7 +18,7 @@ param databaseAdminLogin string = 'clientflowadmin'
 @secure()
 param databaseAdminPassword string
 param expiresOn string
-param githubRepository string = 'muhammedsanusi-oss/Clientflow_CRM-'
+param githubRepository string = 'JuanMatos1/Clientflow_CRM-'
 
 resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: environmentName

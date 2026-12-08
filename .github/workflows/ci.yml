@@ -51,7 +51,7 @@ jobs:
     outputs:
       image: ${{ steps.image.outputs.image }}
     env:
-      IMAGE_NAME: ghcr.io/muhammedsanusi-oss/clientflow-crm
+      IMAGE_NAME: ghcr.io/juanmatos1/clientflow-crm
     steps:
       - uses: actions/checkout@v4
 

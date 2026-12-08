@@ -9,8 +9,8 @@ readonly environment_name="clientflow-env"
 readonly container_app_name="clientflow-web"
 readonly migration_job_name="clientflow-migrate"
 readonly github_identity_name="clientflow-github"
-readonly github_repository="muhammedsanusi-oss/Clientflow_CRM-"
-readonly image="${1:-ghcr.io/muhammedsanusi-oss/clientflow-crm:latest}"
+readonly github_repository="JuanMatos1/Clientflow_CRM-"
+readonly image="${1:-ghcr.io/juanmatos1/clientflow-crm:latest}"
 
 az account set --subscription "$subscription_name"
 subscription_id=$(az account show --query id -o tsv)
@@ -100,9 +100,9 @@ printf 'machine ghcr.io login %s password %s\n' "$ghcr_username" "$ghcr_read_tok
 unset ghcr_read_token
 
 if ! curl --fail --silent --show-error --basic --netrc-file "$ghcr_netrc_file" \
-  'https://ghcr.io/token?service=ghcr.io&scope=repository:muhammedsanusi-oss/clientflow-crm:pull' \
+  'https://ghcr.io/token?service=ghcr.io&scope=repository:juanmatos1/clientflow-crm:pull' \
   | jq -e '.token | strings | length > 0' >/dev/null; then
-  echo "GHCR credentials cannot pull ghcr.io/muhammedsanusi-oss/clientflow-crm; check package access and the read:packages scope." >&2
+  echo "GHCR credentials cannot pull ghcr.io/juanmatos1/clientflow-crm; check package access and the read:packages scope." >&2
   exit 1
 fi
 rm -f -- "$ghcr_netrc_file"
