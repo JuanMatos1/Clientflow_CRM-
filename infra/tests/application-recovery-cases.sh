@@ -28,13 +28,13 @@ run_application_recovery() {
   : > "$AZ_TEST_LOG"
   status=0
   printf 'test-user\nfake-read-only-token\n' |
-    PATH="$temporary/bin:$PATH" bash "$provisioner" --resume-application \
+    PATH="$temporary/bin:$PATH" bash "$provisioner" --resume-application "$@" \
       > "$temporary/output" 2>&1 || status=$?
 }
 
 run_application_recovery
 [[ "$status" == 42 ]]
-jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "northcentralus" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
+jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "centralus" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd-cus" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
 if grep -q 'deployment group create --name clientflow-bootstrap' "$AZ_TEST_LOG"; then
   echo 'FAIL: application recovery redeployed the existing bootstrap' >&2
   exit 1
@@ -42,8 +42,11 @@ fi
 
 for entry in \
   'failed.json|.state="Succeeded"' \
+  'failed.json|.state="Running"' \
   'failed.json|.expiresOn="different"' \
   'failed.json|.storageAccountName="foreign"' \
+  'failed.json|.postgresServerName="clientflow-pg-11223344"' \
+  'failed.json|.postgresServerName="clientflow-pg-aabbccdd-cus"' \
   'resources.json|. + [{name:"foreign"}]' \
   'servers.json|["populated-server"]' \
   'jobs.json|["existing-job"]' \
@@ -65,6 +68,56 @@ for entry in \
   fi
   cp "$temporary/fixture-backup.json" "$temporary/$fixture"
 done
+
+# The approved attempts are bounded: Central US cannot repeat itself, and
+# Canada requires the failed Central US database operation's capacity error.
+export AZ_TEST_ALLOCATION_FAILURES="$temporary/allocation-failures.json"
+cp "$AZ_TEST_FAILED" "$temporary/original-failed.json"
+for previous_region in northcentralus centralus canadacentral eastus; do
+  jq --arg region "$previous_region" '.databaseLocation=$region' "$temporary/original-failed.json" > "$AZ_TEST_FAILED"
+  run_application_recovery --database-region centralus
+  if [[ "$previous_region" == northcentralus ]]; then
+    [[ "$status" == 42 ]]
+  else
+    [[ "$status" == 1 ]]
+    if grep -Eq 'provider register|deployment group create' "$AZ_TEST_LOG"; then exit 1; fi
+  fi
+done
+jq '.databaseLocation="centralus" | .postgresServerName="clientflow-pg-aabbccdd-cus"' "$temporary/original-failed.json" > "$AZ_TEST_FAILED"
+for capacity_code in RegionalAllocationFailed AllocationFailed ZonalAllocationFailed SkuNotAvailable; do
+  jq -nc --arg code "$capacity_code" '[{state:"Failed",error:{code:$code}}]' > "$AZ_TEST_ALLOCATION_FAILURES"
+  run_application_recovery --database-region canadacentral
+  [[ "$status" == 42 ]]
+  jq -e --arg expires "$expires" '.location == "westus3" and .databaseLocation == "canadacentral" and .expiresOn == $expires and .postgresServerName == "clientflow-pg-aabbccdd-cac" and .storageAccountName == "clientflowdemoaabbccdd"' "$AZ_TEST_PARAMS" >/dev/null
+done
+export AZ_TEST_NAME_AVAILABLE=false
+run_application_recovery --database-region canadacentral
+[[ "$status" == 1 ]]
+grep -q 'checkNameAvailability' "$AZ_TEST_LOG"
+if grep -q 'deployment group create' "$AZ_TEST_LOG"; then exit 1; fi
+unset AZ_TEST_NAME_AVAILABLE
+echo '[{"state":"Failed","error":{"code":"ResourceDeploymentFailure","details":[{"code":"RegionalAllocationFailed"}]}}]' > "$AZ_TEST_ALLOCATION_FAILURES"
+run_application_recovery --database-region canadacentral
+[[ "$status" == 42 ]]
+for failure in \
+  '[]' \
+  '[{state:"Running",error:{code:"RegionalAllocationFailed"}}]' \
+  '[{state:"Failed",error:{code:"AuthorizationFailed"}}]' \
+  '[{state:"Failed",error:null}]' \
+  '[{state:"Failed",error:{code:"DeploymentFailed",details:[]}}]' \
+  '[{state:"Failed",error:{code:"DeploymentFailed",details:[{code:"RegionalAllocationFailed"},{code:"InvalidParameter"}]}}]'; do
+  printf '%s' "$failure" > "$AZ_TEST_ALLOCATION_FAILURES"
+  run_application_recovery --database-region canadacentral
+  [[ "$status" == 1 ]]
+  if grep -Eq 'provider register|deployment group create' "$AZ_TEST_LOG"; then exit 1; fi
+done
+echo '[{"state":"Failed","error":{"code":"RegionalAllocationFailed"}}]' > "$AZ_TEST_ALLOCATION_FAILURES"
+jq '.databaseLocation="northcentralus"' "$temporary/original-failed.json" > "$AZ_TEST_FAILED"
+run_application_recovery --database-region canadacentral
+[[ "$status" == 1 ]]
+cp "$temporary/original-failed.json" "$AZ_TEST_FAILED"
+run_application_recovery --database-region belgiumcentral
+[[ "$status" == 1 && ! -s "$AZ_TEST_LOG" ]]
 
 for quota_limit in 0 8; do
   export AZ_TEST_QUOTA="$quota_limit"

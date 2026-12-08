@@ -5,19 +5,33 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/provision-validation.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/application-recovery.sh"
 
 resume_mode=none
+database_region=centralus
 case "${1:-}" in
   --resume-bootstrap) resume_mode=bootstrap; shift ;;
   --resume-application) resume_mode=application; shift ;;
 esac
+if [[ "${1:-}" == "--database-region" ]]; then
+  database_region="${2:-}"
+  if (( $# < 2 )); then
+    echo 'Missing --database-region value.' >&2
+    exit 1
+  fi
+  shift 2
+fi
+if [[ "$database_region" != centralus && "$database_region" != canadacentral ]] ||
+   [[ "$database_region" == canadacentral && "$resume_mode" != application ]]; then
+  echo 'Only Central US or a verified application-resume Canada Central fallback is approved.' >&2
+  exit 1
+fi
 if (( $# > 1 )); then
-  echo 'Usage: bash infra/provision.sh [--resume-bootstrap|--resume-application] [image]' >&2
+  echo 'Usage: bash infra/provision.sh [--resume-bootstrap|--resume-application] [--database-region centralus|canadacentral] [image]' >&2
   exit 1
 fi
 
 readonly subscription_name="Azure for Students"
 readonly resource_group="rg-clientflow-demo"
 readonly location="westus3"
-readonly database_location="northcentralus"
+readonly database_location="$database_region"
 readonly workspace_name="clientflow-logs"
 readonly environment_name="clientflow-env"
 readonly container_app_name="clientflow-web"
@@ -50,6 +64,15 @@ if [[ "$group_exists" == "true" ]]; then
     fi
     postgres_server_name=$(jq -r '.postgresServerName' <<< "$failed_parameters")
     storage_account_name=$(jq -r '.storageAccountName' <<< "$failed_parameters")
+    allocation_failures='[]'
+    if [[ "$database_location" == canadacentral ]]; then
+      allocation_failures=$(az deployment operation group list --name clientflow-application --resource-group "$resource_group" \
+        --query "[?properties.targetResource.resourceName=='${postgres_server_name}'].{state:properties.provisioningState,error:properties.statusMessage.error}" --output json)
+    fi
+    if ! valid_database_region_recovery "$failed_parameters" "$database_location" "$allocation_failures"; then
+      echo 'Recovery rejected an exhausted region attempt or an unverified Canada fallback capacity failure.' >&2
+      exit 1
+    fi
     if ! valid_application_resources "$resources_json" "$expires_on" "$storage_account_name"; then
       echo 'Application recovery found missing, foreign, or unexpected resources.' >&2
       exit 1
@@ -98,8 +121,14 @@ fi
 
 if [[ "$resume_mode" != "application" ]]; then
   suffix=$(openssl rand -hex 4)
-  postgres_server_name="clientflow-pg-${suffix}"
   storage_account_name="clientflowdemo${suffix}"
+else
+  suffix="${storage_account_name#clientflowdemo}"
+fi
+if [[ "$database_location" == centralus ]]; then
+  postgres_server_name="clientflow-pg-${suffix}-cus"
+else
+  postgres_server_name="clientflow-pg-${suffix}-cac"
 fi
 database_admin_login="clientflowadmin"
 
@@ -149,6 +178,15 @@ quota=$(az rest --method get --url "https://management.azure.com/subscriptions/$
 if ! jq -e 'any(.value[0].supportedFeatures[]; .name == "OfferRestricted" and .status == "Disabled")' >/dev/null <<< "$capabilities" ||
    ! jq -e 'any(.value[]; .name.value == "standardBSFamily" and (.limit - .currentValue >= 1))' >/dev/null <<< "$quota"; then
   echo 'Database offer restriction or Burstable quota preflight failed; no project resources were created.' >&2
+  exit 1
+fi
+
+name_available=$(az rest --method post \
+  --url "https://management.azure.com/subscriptions/${subscription_id}/providers/Microsoft.DBforPostgreSQL/checkNameAvailability?api-version=2024-08-01" \
+  --body "$(jq -nc --arg name "$postgres_server_name" '{name:$name,type:"Microsoft.DBforPostgreSQL/flexibleServers"}')" \
+  --query nameAvailable --output tsv)
+if [[ "$name_available" != true ]]; then
+  echo 'The approved regional database name is unavailable; no allocation was attempted.' >&2
   exit 1
 fi
 

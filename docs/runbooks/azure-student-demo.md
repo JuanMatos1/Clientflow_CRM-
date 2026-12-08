@@ -15,13 +15,13 @@ workflow removes its Azure resources and data.
 2. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
    subscription.
    Before provisioning, verify the subscription is enabled, the resource group
-   does not already exist, and the PostgreSQL SKU is available in North Central US:
+   does not already exist, and the PostgreSQL SKU is available in Central US:
 
    ```bash
    az account set --subscription "Azure for Students"
    az account show --query "{subscription:name,state:state}" -o table
    az group exists --name rg-clientflow-demo
-   az postgres flexible-server list-skus --location northcentralus \
+   az postgres flexible-server list-skus --location centralus \
      --query "contains([0].supportedServerEditions[].supportedServerSkus[].name, 'Standard_B1ms')" \
      -o tsv
    ```
@@ -41,7 +41,7 @@ workflow removes its Azure resources and data.
    The script prompts for the GitHub username and token without echoing the
    token, then validates pull access before creating the resource group. It
    refuses to reuse an existing `rg-clientflow-demo` group in normal mode. It
-   registers the required resource providers, verifies the North Central US
+   registers the required resource providers, verifies the Central US
    `Standard_B1ms` PostgreSQL capability, offer restriction, and Burstable quota,
    creates the
    group, base environment, and a zero-minimum-replica placeholder app with
@@ -112,7 +112,7 @@ application deployment fails before creating PostgreSQL and the migration job,
 the explicitly reviewed recovery path is:
 
 ```bash
-bash infra/provision.sh --resume-application
+bash infra/provision.sh --resume-application --database-region centralus
 ```
 
 This mode requires the original workspace, Standard Consumption environment,
@@ -123,11 +123,51 @@ database, migration job, configured app, or unexpected resource. It does not
 delete resources or data, reset storage keys, or widen identity permissions.
 Fresh credentials are entered through the hidden prompt.
 
-Only PostgreSQL is allocated in North Central US; all other resources remain
-in West US 3. B1ms, 32-GB storage, and original expiry remain unchanged. See
-[ADR-0020](../adr/0020-student-demo-cross-region-database.md). The script has no
-automatic region or tier fallback if this allocation also fails. Complete the
-same connectivity, site, production-variable, and expiry verification steps
+Before an approved attempt, set the production `AZURE_POSTGRES_SERVER` variable
+to the selected regional database name and verify its value. For the existing
+`clientflowdemod4f671d6` storage account, Central US uses
+`clientflow-pg-d4f671d6-cus`; the conditional Canada fallback uses
+`clientflow-pg-d4f671d6-cac`. Only the database name changes; all existing
+resource names remain unchanged. The script derives this suffix from validated
+storage state, validates the prior database name against its recorded region,
+and checks target-name availability. See
+[ADR-0022](../adr/0022-student-demo-regional-database-names.md).
+
+```bash
+gh variable set AZURE_POSTGRES_SERVER --env production \
+  --repo JuanMatos1/Clientflow_CRM- --body clientflow-pg-d4f671d6-cus
+gh variable list --env production --repo JuanMatos1/Clientflow_CRM-
+```
+
+Before the Canada fallback, verify the Central US server is absent, then set
+and verify the variable with the `-cac` name instead. Do not delete resources
+to clear a stranded name/location association. If Azure reports
+`InvalidResourceLocation` while direct server lookup returns `ResourceNotFound`,
+the regional-name strategy avoids reusing that identity; such a validation
+failure is not evidence of a completed database allocation.
+
+Only PostgreSQL is allocated in Central US; all other resources remain in
+West US 3. B1ms, 32-GB storage, the $25 student-credit budget, and original expiry
+remain unchanged. See [ADR-0021](../adr/0021-student-demo-bounded-region-recovery.md).
+Central US recovery accepts only a failed prior West US 3 or North Central US
+record (including the legacy record without a database-location parameter).
+
+If the Central US database operation fails with `RegionalAllocationFailed`,
+`AllocationFailed`, `ZonalAllocationFailed`, or `SkuNotAvailable`, the approved
+single fallback is:
+
+```bash
+bash infra/provision.sh --resume-application --database-region canadacentral
+```
+
+The script reads the failed database operation from Azure and repeats every
+inventory, private-app, firewall, identity, expiry, offer, and quota check.
+No database or migration job may exist. Canada Central places the demo database
+in Canada; the other resources remain in the United States. Any other failure
+stops for review. There is no automatic region loop or tier upgrade, Central US
+cannot be repeated after its allocation fails, and a failed Canada Central
+attempt exhausts this approval. Do not remove resources to force a guard to pass.
+Complete the same connectivity, site, production-variable, and expiry checks
 after successful recovery.
 
 ## Expiry
