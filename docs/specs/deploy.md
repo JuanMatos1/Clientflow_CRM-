@@ -71,11 +71,18 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   Contributor identity serves deployment and expiry.
 - `PG_POOL_MAX=1` against the shared class Postgres — connection etiquette.
 - A one-shot Container Apps Job applies migrations and upserts the fictional
-  public demo business before the web revision is staged. The demo has no user
-  or CRM records; its contact form is disabled and submissions return 404.
-- The public showcase URL is `/sites/clientflow-public-demo`. Production login
-  and signup remain unavailable until the auth spec's production prerequisites
-  are implemented.
+  public preview business before the web revision is staged. That preview's
+  contact form remains disabled and submissions return 404.
+- The classroom project's main entry is `/`, redirecting signed-out visitors
+  to `/login`. The dedicated student app sets `CLIENTFLOW_CLASSROOM_DEMO=1` and
+  `CLIENTFLOW_DEMO_EXPIRES_AT` to its original expiry. Its production image and
+  Secure cookies remain enabled; the expiring opt-in permits shared test login,
+  fictional signup and CRM workflows. Ordinary production retains its existing
+  authentication limits. See [hosted classroom demo](auth/hosted-classroom-demo.md).
+  `/sites/clientflow-public-demo` remains a secondary public preview.
+- The private main developer is bootstrapped separately with a one-time setup
+  link; only that activated account can create developer accounts. Public test
+  developers cannot manage accounts. See [developer account management](auth/developer-account-management.md).
 - At expiry, the scheduled teardown removes the app, migration job, database,
   storage, monitoring workspace, environment, and GitHub identity. It disables
   its schedule after billable-resource deletion and reports the remaining role
@@ -157,7 +164,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   connectivity under the explicit allowlists. Connectivity failures stop for
   review instead of enabling unrestricted access.
 - Provisioning is complete only after production variables are configured,
-  CI validates `/api/health` and the public demo, and scheduled expiry is enabled.
+  CI validates `/api/health`, classroom login controls, and the secondary public
+  demo, and scheduled expiry is enabled. Live verification exercises developer
+  and owner login, scoped CRM access, and private main-only account management.
 
 - `pnpm --filter @project/db test` injects ledger failures into migrations with
   and without historical transaction wrappers, verifies rollback, and retries

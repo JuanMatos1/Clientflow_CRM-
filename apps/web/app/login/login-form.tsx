@@ -33,12 +33,12 @@ type TestAccount = { email: string; password: string };
  * Browser form for choosing Developer or Business owner and entering credentials. Submits JSON to
  * /api/auth/login, displays errors, and navigates to the server-selected destination.
  */
-export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemoSignup = false }: { testAccounts?: Record<AccountType, TestAccount>; websiteTestAccounts?: (TestAccount & { label: string })[]; allowDemoSignup?: boolean }) {
+export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemoSignup = false, unavailable = false }: { testAccounts?: Record<AccountType, TestAccount>; websiteTestAccounts?: (TestAccount & { label: string })[]; allowDemoSignup?: boolean; unavailable?: boolean }) {
   const router = useRouter();
   const [accountType, setAccountType] = useState<AccountType>("developer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(unavailable ? "The classroom demo is unavailable or expired." : null);
   const [busy, setBusy] = useState(false);
   const [exampleEmail, setExampleEmail] = useState(websiteTestAccounts?.[0]?.email ?? testAccounts?.owner.email ?? "");
   const selectedTestAccount = accountType === "owner" ? websiteTestAccounts?.find(account => account.email === exampleEmail) ?? testAccounts?.owner : testAccounts?.developer;

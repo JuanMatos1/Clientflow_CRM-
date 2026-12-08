@@ -16,6 +16,12 @@ on every branch, for every feature.
 
 ## Workspace homepage
 
+- The hosted classroom exception in [hosted classroom demo](auth/hosted-classroom-demo.md)
+  enables the existing test-account and fictional signup flows only with an
+  explicit unexpired demo policy. Ordinary production keeps local-only gates.
+  The main developer additionally has a private Developer accounts entry,
+  authorized by [developer account management](auth/developer-account-management.md).
+
 - The / homepage is role-aware: developers see the developer dashboard, business owners go to their `/owner` dashboard, and signed-out requests redirect to /login.
 - The dashboard shows only businesses with a configured Clientflow website
   authorized by the current developer's access grants. Cards and totals exclude

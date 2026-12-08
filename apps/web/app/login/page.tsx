@@ -32,6 +32,7 @@ import LoginForm from "./login-form";
  */
 import { LOCAL_TEST_ACCOUNTS, LOCAL_WEBSITE_TEST_ACCOUNTS, LOCAL_TEST_PASSWORD } from "../../../../packages/auth/src/test-accounts";
 import { WEBSITE_TEMPLATES } from "../../../../packages/domain/src/website-templates";
+import { demoAccountsEnabled, classroomAccessBlocked } from "../../../../packages/auth/src/demo-policy";
 import { isLocalOwnerSignupEnabled } from "../../../../packages/domain/src/index";
 /*
  * Server entry for /login. Existing sessions go to activation, the developer dashboard, or the owner portal.
@@ -41,10 +42,10 @@ export default async function LoginPage() {
   // Read the current session, including restricted activation state where this screen needs it.
   const session = await currentSession();
   if (session) redirect(session.restricted || session.user.mustChangePassword ? "/change-password" : session.user.isDeveloper ? "/" : "/owner");
-  const testAccounts = process.env.NODE_ENV === "development" ? {
+  const testAccounts = demoAccountsEnabled() ? {
     developer: { email: LOCAL_TEST_ACCOUNTS.developer.email, password: LOCAL_TEST_PASSWORD },
     owner: { email: LOCAL_TEST_ACCOUNTS.owner.email, password: LOCAL_TEST_PASSWORD },
   } : undefined;
-  const websiteTestAccounts = process.env.NODE_ENV === "development" ? LOCAL_WEBSITE_TEST_ACCOUNTS.map(account => ({ email: account.email, password: LOCAL_TEST_PASSWORD, label: WEBSITE_TEMPLATES[account.template].name })) : undefined;
-  return <LoginForm testAccounts={testAccounts} websiteTestAccounts={websiteTestAccounts} allowDemoSignup={isLocalOwnerSignupEnabled()} />;
+  const websiteTestAccounts = demoAccountsEnabled() ? LOCAL_WEBSITE_TEST_ACCOUNTS.map(account => ({ email: account.email, password: LOCAL_TEST_PASSWORD, label: WEBSITE_TEMPLATES[account.template].name })) : undefined;
+  return <LoginForm testAccounts={testAccounts} websiteTestAccounts={websiteTestAccounts} allowDemoSignup={isLocalOwnerSignupEnabled()} unavailable={classroomAccessBlocked()} />;
 }

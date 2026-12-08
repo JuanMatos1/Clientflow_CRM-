@@ -32,6 +32,11 @@ one business experience.
 
 ## Behavior
 
+The explicit active [hosted classroom policy](../auth/hosted-classroom-demo.md)
+also permits these simulated signup flows in the isolated student app. Hosted
+signup requires fictional `.test` owner and business emails; local development
+keeps its existing validation. Ordinary production remains unavailable.
+
 - Signed-in owners can choose Create website from their dashboard. The standard
   template form shows their existing email and omits password/account fields;
   it adds a new business and active OWNER membership to the current account.

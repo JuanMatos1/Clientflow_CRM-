@@ -20,6 +20,7 @@ import { Suspense } from "react";
  * packages/auth/src/current-user.ts.
  */
 import { currentSession } from "../../../packages/auth/src/index";
+import { isHostedClassroomConfigured, classroomAccessBlocked } from "../../../packages/auth/src/demo-policy";
 /*
  * Import connection: ./sign-out-button -> apps/web/app/sign-out-button.tsx.
  * SignOutButton: Posts to /api/auth/logout to revoke the database session, then returns to /login. Shows a
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="font-sans text-neutral-900 antialiased">
+        {isHostedClassroomConfigured() && <aside role="note" className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-center text-sm text-amber-950">{classroomAccessBlocked() ? "The classroom demo is unavailable or expired." : "Shared classroom demo · Use fictional information. Public test accounts share their demo records."}</aside>}
         <Suspense fallback={null}>
           <SessionHeader />
         </Suspense>

@@ -21,6 +21,13 @@ The project team creates a business's private CRM portal before handing it to th
 
 ## Behavior
 
+The hosted classroom exception in [hosted classroom demo](../auth/hosted-classroom-demo.md)
+permits the documented test identities in the expiring student app. The private
+main account can also create developers through
+[developer account management](../auth/developer-account-management.md). Ordinary
+and public test developers cannot administer accounts; existing business grants
+and owner provisioning below remain unchanged.
+
 ### Developer login and access
 
 - The main login page offers Developer and Business owner choices. In local development, Use test account fills ready-to-use synthetic credentials for the selected role; no account-creation command is required. The first test login idempotently initializes the fixed test accounts and sample owner business.

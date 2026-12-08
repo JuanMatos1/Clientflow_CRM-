@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bootstrap-main": "tsx src/bootstrap-main.ts",
     "dev": "tsx src/index.ts",
     "seed": "tsx src/seed.ts",
     "seed:public-demo": "tsx src/seed-public-demo.ts",

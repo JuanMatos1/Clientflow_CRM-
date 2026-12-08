@@ -27,6 +27,7 @@ import { tokenHash } from "./password";
  * disable them outside development.
  */
 import { isLocalTestAccount } from "./test-accounts";
+import { classroomAccessBlocked, demoAccountsEnabled } from "./demo-policy";
 
 // Name of the browser cookie carrying the opaque session ticket; its value is not a user ID or password.
 export const SESSION_COOKIE = "clientflow_session";
@@ -39,13 +40,14 @@ export async function sessionToken() { return (await cookies()).get(SESSION_COOK
  * Rejects expired tickets and fixed test identities outside development.
  */
 export async function currentSession() {
+  if (classroomAccessBlocked()) return null;
   const token = await sessionToken();
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const session = await prisma.session.findUnique({ where: { sessionToken: tokenHash(token) }, include: {
     user: { select: { id: true, isDeveloper: true, mustChangePassword: true } },
   } });
-  if (session && isLocalTestAccount(session.userId) && process.env.NODE_ENV !== "development") return null;
-  return session && session.expires > new Date() ? session : null;
+  if (session && isLocalTestAccount(session.userId) && !demoAccountsEnabled()) return null;
+  return !classroomAccessBlocked() && session && session.expires > new Date() ? session : null;
 }
 // Restricted activation tickets never authorize CRM entry points.
 /*

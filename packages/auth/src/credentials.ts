@@ -29,6 +29,7 @@ import { hashPassword, verifyPassword, randomToken, tokenHash } from "./password
  * disable them outside development.
  */
 import { isLocalTestAccount } from "./test-accounts";
+import { classroomAccessBlocked, classroomExpiry, demoAccountsEnabled, isHostedClassroomConfigured } from "./demo-policy";
 
 const REGULAR_TTL = 30 * 24 * 60 * 60 * 1000;
 const ACTIVATION_TTL = 15 * 60 * 1000;
@@ -59,8 +60,10 @@ export async function checkAttempt(key: string) {
  * raw token for the cookie.
  */
 async function createSession(tx: Prisma.TransactionClient, userId: string, restricted: boolean) {
+  const classroomDeadline = classroomExpiry();
+  if (isHostedClassroomConfigured() && !classroomDeadline) throw new AuthenticationError("UNAUTHENTICATED", "The classroom demo is unavailable or expired.");
   const token = randomToken();
-  const expires = new Date(Date.now() + (restricted ? ACTIVATION_TTL : REGULAR_TTL));
+  const expires = new Date(Math.min(Date.now() + (restricted ? ACTIVATION_TTL : REGULAR_TTL), classroomDeadline?.getTime() ?? Infinity));
   await tx.session.create({ data: { userId, restricted, sessionToken: tokenHash(token), expires } });
   return { token, expires, restricted };
 }
@@ -70,10 +73,11 @@ async function createSession(tx: Prisma.TransactionClient, userId: string, restr
  * credentials when needed, and creates an opaque database session.
  */
 export async function authenticate(email: string, password: string, accountType?: "developer" | "owner") {
+  if (classroomAccessBlocked()) throw new AuthenticationError("UNAUTHENTICATED", "The classroom demo is unavailable or expired.");
   await checkAttempt(`login:${email}`);
   const user = await prisma.user.findUnique({ where: { email } });
   const correctPassword = await verifyPassword(password, user?.passwordHash ?? null);
-  if (!correctPassword || (user && isLocalTestAccount(user.id) && process.env.NODE_ENV !== "development")
+  if (!correctPassword || (user && isLocalTestAccount(user.id) && !demoAccountsEnabled())
     || (user && accountType && user.isDeveloper !== (accountType === "developer"))) {
     throw new AuthenticationError("INVALID_CREDENTIALS", "Email or password is incorrect, or the temporary password has expired.");
   }
@@ -124,16 +128,16 @@ export async function completeOwnerSetup(token: string, password: string) {
   await checkAttempt(`setup:${tokenHash(token)}`);
   const passwordHash = await hashPassword(password);
   return prisma.$transaction(async tx => {
-    const owner = await tx.user.findUnique({ where: { setupTokenHash: tokenHash(token) }, select: { id: true } });
+    const owner = await tx.user.findUnique({ where: { setupTokenHash: tokenHash(token) }, select: { id: true, isDeveloper: true } });
     if (!owner) throw new AuthenticationError("UNAUTHENTICATED", "This setup link is invalid or expired. Ask your developer for a new link.");
     const claimed = await tx.user.updateMany({
       where: { id: owner.id, setupTokenHash: tokenHash(token), mustChangePassword: true,
-        isDeveloper: false, temporaryExpiresAt: { gt: new Date() } },
+        temporaryExpiresAt: { gt: new Date() } },
       data: { passwordHash, mustChangePassword: false, setupTokenHash: null,
         temporaryExpiresAt: null, temporaryConsumedAt: null },
     });
     if (!claimed.count) throw new AuthenticationError("UNAUTHENTICATED", "This setup link is invalid or expired. Ask your developer for a new link.");
     await tx.session.deleteMany({ where: { userId: owner.id } });
-    return createSession(tx, owner.id, false);
+    return { ...await createSession(tx, owner.id, false), redirectTo: owner.isDeveloper ? "/" : "/owner" };
   });
 }
