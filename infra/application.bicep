@@ -26,6 +26,8 @@ param databaseAdminLogin string = 'clientflowadmin'
 param databaseAdminPassword string
 param expiresOn string
 param githubRepository string = 'JuanMatos1/Clientflow_CRM-'
+param githubOwnerId string = '74882386'
+param githubRepositoryId string = '1488606452'
 
 resource acaEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: environmentName
@@ -120,7 +122,7 @@ resource githubFederation 'Microsoft.ManagedIdentity/userAssignedIdentities/fede
   name: 'github-production'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepository}:environment:production'
+    subject: 'repo:${split(githubRepository, '/')[0]}@${githubOwnerId}/${split(githubRepository, '/')[1]}@${githubRepositoryId}:environment:production'
     audiences: [
       'api://AzureADTokenExchange'
     ]
