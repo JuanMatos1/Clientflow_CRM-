@@ -29,6 +29,13 @@ allocation. Storage and the deployment identity had already been created by
 independent template resources, while the database and migration job remained
 absent. The human approved North Central US for PostgreSQL in ADR-0020.
 
+The approved North Central US attempt passed recovery validation, regional
+offer, and quota checks, but Azure returned `RegionalAllocationFailed`:
+"We do not have sufficient capacity for the requested compute size in this
+region." Recovery stopped without another region or tier attempt. The website
+is not deployed; migration, public health, and storage connectivity checks
+remain blocked by database allocation.
+
 ## Root cause
 
 The script queried `properties.outboundIpAddresses` on the managed environment,
