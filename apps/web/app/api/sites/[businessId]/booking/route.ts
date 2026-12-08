@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../../request-origin";
 import {
   apiError,
   bookingDateSchema,
@@ -65,7 +66,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ busi
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ businessId: string }> }) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return failure("FORBIDDEN", "Submit this booking from the business website.", 403);
   }
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {

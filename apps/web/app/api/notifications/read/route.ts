@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../request-origin";
 import { currentUserId } from "@project/auth";
 import {
   apiError,
@@ -15,7 +16,7 @@ const failure = (code: string, message: string, status: number) => Response.json
 export async function POST(request: Request) {
   const userId = await currentUserId();
   if (!userId) return failure("UNAUTHENTICATED", "Sign in first.", 401);
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return failure("FORBIDDEN", "Submit this request from the Clientflow dashboard.", 403);
   }
   let body: unknown;

@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../request-origin";
 /*
  * Code guide: apps/web/app/api/auth/helpers.ts
  * Same-origin credential-write protection and safe auth-error responses shared by login, logout, and
@@ -14,7 +15,7 @@ import { AuthenticationError } from "../../../../../packages/auth/src/index";
  * Compares Origin with this application URL before accepting a credential/session write.
  */
 export function rejectCrossOrigin(req: Request) {
-  if (req.headers.get("origin") !== new URL(req.url).origin) {
+  if (!isSameOrigin(req)) {
     return Response.json({ error: { code: "FORBIDDEN", message: "Submit this request from the application." } }, { status: 403 });
   }
   return null;

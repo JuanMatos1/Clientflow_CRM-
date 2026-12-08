@@ -24,6 +24,10 @@ The login page offers Developer and Business owner sign-in. The selected option 
 - The login page redirects existing activation sessions to /change-password, developers to /, and owners to /owner. Password replacement and an existing owner session also return to /owner. The owner entry route redirects to the newest business calendar.
 - `/signup` and `POST /api/auth/signup` are available only in `NODE_ENV=development`; other runtimes return 404. On `/login`, a “Don't have an account? Sign up here!” link appears directly below the sign-in button and opens `/signup`. The link is available for either sign-in choice during development and is hidden outside development. Local demo signup collects a website plan, creates one account and business with an active OWNER membership, and stores the selected tier without verifying email. Displayed service prices and benefits are proposals, not activated subscriptions, payment processing, or a live support service. Signup does not claim or reset existing accounts.
 - Login, logout, and password replacement require a matching Origin. Server Actions retain Next.js Origin protection.
+- Behind Azure HTTPS ingress, Origin must match the request host and exactly the
+  app or current revision hostname derived from Azure's runtime metadata. Missing,
+  malformed, foreign, insecure, or cross-host origins are rejected; forwarding
+  headers alone never establish trust. Outside Azure, the request URL is canonical.
 
 ## Public business websites
 

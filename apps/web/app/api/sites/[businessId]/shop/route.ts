@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../../request-origin";
 import { getBakeryCatalog, getBakeryQuote, checkoutBakery, trackBakeryOrder } from "../../../../../../../packages/domain/src/index";
 import { readShopJson, shopResponse, shopFailure } from "../../shop-http";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ busi
   } catch (error) { return shopFailure(error); }
 }
 export async function POST(request: Request, { params }: { params: Promise<{ businessId: string }> }) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) return shopResponse({ error: { code: "FORBIDDEN", message: "Submit from the bakery website." } }, 403);
+  if (!isSameOrigin(request)) return shopResponse({ error: { code: "FORBIDDEN", message: "Submit from the bakery website." } }, 403);
   try { const { businessId } = await params; return shopResponse(await checkoutBakery(businessId, await readShopJson(request)), 201); }
   catch (error) { return shopFailure(error); }
 }

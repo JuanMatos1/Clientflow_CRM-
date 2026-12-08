@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../../../../request-origin";
 import { currentUserId } from "@project/auth";
 import { assertWebsiteImageUploadAllowed, apiError } from "@project/domain";
 import { log } from "@project/log";
@@ -45,7 +46,7 @@ async function readLimitedBody(request: Request) {
 export async function POST(request: Request, { params }: { params: Promise<{ businessId: string; slot: string }> }) {
   const userId = await currentUserId();
   if (!userId) return unauthenticatedResponse();
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return failure("FORBIDDEN", "Upload the image from the website editor.", 403);
   }
   const { businessId, slot: rawSection } = await params;

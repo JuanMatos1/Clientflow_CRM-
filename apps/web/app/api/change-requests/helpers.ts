@@ -1,3 +1,4 @@
+import { isSameOrigin } from "../request-origin";
 /* Safe private conversation API responses; messages and raw failures are never logged. */
 import { apiError } from "../../../../../packages/domain/src/errors";
 
@@ -9,7 +10,7 @@ export function failure(code: string, message: string, status: number) {
 export async function parsePrivateBody<T>(request: Request, schema: {
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: { issues: Array<{ message: string }> } };
 }): Promise<{ data: T } | { response: Response }> {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!isSameOrigin(request))
     return { response: failure("FORBIDDEN", "Submit this request from the application.", 403) };
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > 16384)

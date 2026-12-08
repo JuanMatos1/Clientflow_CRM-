@@ -53,6 +53,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
+- Classroom staging also verifies the shared login notice and test controls,
+  submits the public developer credentials through HTTPS ingress, and confirms
+  that session receives 404 from private developer administration before promotion.
 - Secrets live in Container Apps settings; `.env.example` documents every
   variable; probes point at /api/health.
 - The GHCR image package remains private. Provisioning prompts for a GitHub
