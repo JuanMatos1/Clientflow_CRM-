@@ -12,6 +12,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
 - CI builds and pushes only for successful pushes to `main` or a manual run on
   `main`; the deploy job requires GitHub OIDC variables and checks the
   deployment expiry before touching Azure.
+- The student demo is provisioned in West US 3. Before creating the resource
+  group, the provisioner confirms `Standard_B1ms` is present in the nested
+  PostgreSQL flexible-server SKU capabilities for that region.
 - On main: deploy workflow creates a new Azure Container Apps revision at 0%
   traffic → smoke-tests `GET /api/health` (must say `db: "ok"`) → promotes to
   100%. A failing smoke test means traffic never shifts.
@@ -70,6 +73,9 @@ Shipping is a merge, not a ritual performed by someone who remembers the steps.
   organization-wide public-package settings.
 - Container Apps consumption, min replicas 0 (scale-to-zero is the default
   posture); anything needing always-on gets its own discussion.
+- West US 3 is used because the Azure for Students subscription restricts
+  provisioning in East US; the demo retains its Burstable B1ms tier and
+  32-GB database storage.
 - The worker deploys separately (as a Functions timer when precomputation
   arrives — an epic ticket, not part of the base deploy).
 - First-time resource creation and the environment-variable names are in the

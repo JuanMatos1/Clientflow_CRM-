@@ -14,6 +14,22 @@ workflow removes its Azure resources and data.
    demo's 30-day lifetime. Do not paste the token into chat or commit it.
 2. In Azure Portal, open Bash Cloud Shell and select the **Azure for Students**
    subscription.
+   Before provisioning, verify the subscription is enabled, the resource group
+   does not already exist, and the PostgreSQL SKU is available in West US 3:
+
+   ```bash
+   az account set --subscription "Azure for Students"
+   az account show --query "{subscription:name,state:state}" -o table
+   az group exists --name rg-clientflow-demo
+   az postgres flexible-server list-skus --location westus3 \
+     --query "contains([0].supportedServerEditions[].supportedServerSkus[].name, 'Standard_B1ms')" \
+     -o tsv
+   ```
+
+   Continue only if the subscription is enabled, the group check returns
+   `false`, the SKU check returns `true`, and the subscription's quotas and
+   approved cost limit are clear. A blocked region or quota requires stopping
+   and resolving the restriction before creating resources.
 3. Clone the public repository and run the provisioning script:
 
    ```bash
@@ -25,9 +41,10 @@ workflow removes its Azure resources and data.
    The script prompts for the GitHub username and token without echoing the
    token, then validates pull access before creating the resource group. It
    refuses to reuse an existing `rg-clientflow-demo` group. It registers the
-   required resource providers, verifies the East US PostgreSQL SKU, creates
-   the group and base environment, restricts database and storage ingress to
-   the Container Apps environment egress addresses, and creates the PostgreSQL
+   required resource providers, verifies the West US 3 `Standard_B1ms`
+   PostgreSQL SKU from the server-edition capability response, creates the
+   group and base environment, restricts database and storage ingress to the
+   Container Apps environment egress addresses, and creates the PostgreSQL
    server, storage account, app, migration job, and GitHub OIDC identity. The
    registry token and generated database password are stored as Container Apps
    secrets; neither is printed. Temporary credential files are removed when
