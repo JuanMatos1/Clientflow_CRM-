@@ -197,6 +197,14 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           }
           env: [
             {
+              name: 'CLIENTFLOW_CLASSROOM_DEMO'
+              value: '1'
+            }
+            {
+              name: 'CLIENTFLOW_DEMO_EXPIRES_AT'
+              value: expiresOn
+            }
+            {
               name: 'DATABASE_URL'
               secretRef: 'database-url'
             }

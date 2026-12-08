@@ -60,17 +60,41 @@ workflow removes its Azure resources and data.
    password belongs in GitHub.
 5. Run the `CI` workflow manually on `main`. It publishes the current image,
    applies migrations and the public demo seed, stages the revision at 0%,
-   checks `/api/health` and the demo page, then promotes healthy traffic.
+   checks `/api/health`, classroom login controls and the secondary public demo,
+   then promotes healthy traffic.
+
+The project entry is `https://<container-app-fqdn>/login` (or the origin root,
+which redirects signed-out visitors there). The student Container App uses
+`CLIENTFLOW_CLASSROOM_DEMO=1` and `CLIENTFLOW_DEMO_EXPIRES_AT` matching its
+original `AZURE_EXPIRES_AT`; it still runs the production image with Secure
+cookies. Missing/invalid/expired classroom policy does not enable test accounts
+or signup. A configured expired policy rejects all private classroom sessions.
+
+Before activation, verify the database contains only intended fictional demo
+records and the explicitly provisioned private main account; stop for review
+if unrelated users or CRM records exist. Do not copy local data or `.env` files.
+Use the displayed developer/owner test controls to exercise dashboards, scoped
+CRM records, and website examples. Hosted signup requires fictional `.test`
+owner and business emails. The shared notice applies to public test accounts;
+they cannot administer developer accounts.
+
+Bootstrap the private main independently through
+[main developer setup](main-developer-setup.md). The main account holder chooses
+their password from the private setup link and then uses Developer accounts to
+onboard teammates. Keep setup fragments out of public CI logs and repository
+files. Verify both roles, one synthetic CRM write/read, main-only administration,
+storage access, and the unchanged expiry before declaring the deployment ready.
 
 The GHCR token is used only by Azure to pull the private image; GitHub Actions
 continues publishing with its repository-scoped `GITHUB_TOKEN`. If the PAT is
 revoked or expires before teardown, update the registry credentials on both
 the Container App and migration job before deploying another image.
 
-The public sample site is
+The secondary public sample site is
 `https://<container-app-fqdn>/sites/clientflow-public-demo`. It uses fictional
 Contact-template content and its contact form is disabled. The CRM login is
-not a production account system; see the [auth spec](../specs/auth.md).
+not a production account system; see the [auth spec](../specs/auth.md) and
+[hosted classroom contract](../specs/auth/hosted-classroom-demo.md).
 
 ## Recover an incomplete bootstrap
 

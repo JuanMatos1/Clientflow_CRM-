@@ -273,6 +273,10 @@ describe("SQL migration contract", () => {
         "--from-empty", "--to-schema-datamodel", fileURLToPath(new URL("../prisma/schema.prisma", import.meta.url)), "--script"],
         { encoding: "utf8", env: { ...process.env, DATABASE_URL: "postgresql://unused:unused@localhost:5433/unused" } });
       await expected.exec(sql);
+      // Prisma cannot express these SQL-only authorization invariants. Keep
+      // them in the expected catalog; integration tests also enforce them.
+      await expected.exec(`ALTER TABLE "User" ADD CONSTRAINT "main_requires_developer" CHECK (NOT "isMainDeveloper" OR "isDeveloper");
+        CREATE UNIQUE INDEX "single_main_developer" ON "User" ("isMainDeveloper") WHERE "isMainDeveloper" = true;`);
       expect(await catalog(migrated)).toEqual(await catalog(expected));
       expect((await migrated.query("SELECT name FROM _migrations ORDER BY name")).rows).toEqual(await migrationLedger());
     } finally {

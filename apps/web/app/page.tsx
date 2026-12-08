@@ -23,6 +23,7 @@ import { currentUserId } from "@project/auth";
  * packages/domain/src/provisioning.ts.
  */
 import { getUser, listProvisionedBusinesses } from "@project/domain";
+import { canManageDevelopers } from "../../../packages/domain/src/developer-accounts";
 /*
  * Import connection: next/navigation.
  * Next.js navigation helpers: redirect/notFound end server rendering, while useRouter changes browser
@@ -62,12 +63,14 @@ export default async function Home() {
   if (!user) redirect("/login");
   if (!user.isDeveloper) redirect("/owner");
   const businesses = await listProvisionedBusinesses(userId);
+  const mainDeveloper = await canManageDevelopers(userId);
 
   const initials = (user.name ?? user.email ?? user.username ?? "Developer").slice(0, 2).toUpperCase();
 
   return (
     <main className="min-h-screen bg-[#f5f7fb] text-slate-900">
       <div className="flex min-h-full">
+        {mainDeveloper && <Link href="/developers" className="fixed bottom-5 left-5 z-40 rounded-xl bg-indigo-700 px-5 py-3 font-semibold text-white shadow-lg">Developer accounts</Link>}
         <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white px-5 py-6 lg:flex">
           <Link href="/" className="flex items-center gap-3" aria-label="Clientflow home">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#172b4d] text-cyan-200">

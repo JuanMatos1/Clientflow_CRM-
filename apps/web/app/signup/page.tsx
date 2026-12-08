@@ -5,6 +5,7 @@ import { getUser } from "../../../../packages/domain/src/queries/users";
 import { OwnerSignupForm } from "./signup-form";
 import Link from "../../components/app-link";
 import { SignupChoice } from "./signup-choice";
+import { isHostedClassroomConfigured } from "../../../../packages/auth/src/demo-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       <p className="text-sm font-semibold text-indigo-700">{user ? "New website" : "Local demo signup"}</p>
       <h1 className="text-3xl font-semibold">Create your business website</h1>
       <p className="text-sm leading-6 text-slate-600">{user ? "Choose a template and service for another website under your account." : "Start with a standard website template or request a website and CRM tailored to your business."}</p>
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Demo only: email ownership is not verified. Do not use real or sensitive billing details. Signup is unavailable in production.</p>
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{isHostedClassroomConfigured() ? "Classroom signup: use fictional account and business emails ending in .test, and fictional billing details. No email or real payment is sent." : "Demo only: email ownership is not verified. Do not use real or sensitive billing details. Signup is unavailable in production."}</p>
     </header>
     {user?.email ? <OwnerSignupForm signedInOwner={{ email: user.email, name: user.name ?? "Business Owner" }} /> : <SignupChoice initialChoice={option === "tailored" ? "tailored" : option === "standard" ? "standard" : null} />}
   </main>;

@@ -435,6 +435,10 @@ model User {
   image         String?
   // Platform role flag; per-business developer grants remain a separate authorization check.
   isDeveloper   Boolean    @default(false)
+  // SQL additionally enforces a single true value and main implies developer.
+  isMainDeveloper Boolean @default(false)
+  developerEventsAuthored DeveloperAccountEvent[] @relation("DeveloperAccountActor")
+  developerEventsReceived DeveloperAccountEvent[] @relation("DeveloperAccountTarget")
   // Salted scrypt credential representation, never the plaintext password.
   passwordHash  String?
   // Marks an account that must complete temporary-password activation before CRM access.
@@ -457,6 +461,17 @@ model User {
   managedTimeEntries ManagedServiceTime[] @relation("ManagedTimeActor")
   voidedManagedTimeEntries ManagedServiceTime[] @relation("ManagedTimeVoider")
   managedServiceEvents ManagedServiceEvent[]
+}
+
+model DeveloperAccountEvent {
+  id String @id @default(cuid())
+  actorId String
+  actor User @relation("DeveloperAccountActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  targetId String
+  target User @relation("DeveloperAccountTarget", fields: [targetId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  action String
+  createdAt DateTime @default(now())
+  @@index([targetId, createdAt])
 }
 
 enum DemoServicePlan {

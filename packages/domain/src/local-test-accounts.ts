@@ -16,6 +16,7 @@ import { prisma, type Prisma } from "@project/db";
  * plaintext password.
  */
 import { hashPassword } from "@project/auth/password";
+import { demoAccountsEnabled } from "../../auth/src/demo-policy";
 /*
  * Import connection: @project/auth/test-accounts -> packages/auth/src/test-accounts.ts.
  * LOCAL_TEST_ACCOUNTS: Fixed development-only developer/teammate/owner identifiers and display information.
@@ -32,14 +33,14 @@ import { createPendingDemoSubscription, simulateSubscription } from "./demo-subs
  * passwords and existing business details are not reset.
  */
 export async function ensureLocalTestAccounts(email: string) {
-  if (process.env.NODE_ENV !== "development") return;
+  if (!demoAccountsEnabled()) return;
   const websiteAccount = LOCAL_WEBSITE_TEST_ACCOUNTS.find(account => account.email === email);
   if (websiteAccount) {
     await ensureLocalTestAccounts(LOCAL_TEST_ACCOUNTS.developer.email);
     await ensureWebsiteTestAccount(websiteAccount);
     return;
   }
-  if (process.env.NODE_ENV !== "development" || !Object.values(LOCAL_TEST_ACCOUNTS).some(account => account.email === email)) return;
+  if (!demoAccountsEnabled() || !Object.values(LOCAL_TEST_ACCOUNTS).some(account => account.email === email)) return;
   const passwordHash = await hashPassword(LOCAL_TEST_PASSWORD);
   let activateSubscription = false;
   await prisma.$transaction(async tx => {

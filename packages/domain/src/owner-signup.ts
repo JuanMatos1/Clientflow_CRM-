@@ -5,13 +5,17 @@
 import { z } from "zod";
 import { prisma, type Prisma } from "@project/db";
 import { hashPassword } from "@project/auth/password";
+import { demoAccountsEnabled, isHostedClassroomConfigured } from "../../auth/src/demo-policy";
 import { DomainError } from "./errors";
 import { CreateBusiness } from "./schemas/business";
 import { WEBSITE_TEMPLATE_KEYS } from "./website-templates";
 import { WebsitePlanSchema } from "./website-plans";
 import { createPendingDemoSubscription } from "./demo-subscriptions";
 
-const email = z.string().trim().toLowerCase().email().max(254);
+const email = z.string().trim().toLowerCase().email().max(254).refine(
+  value => !isHostedClassroomConfigured() || value.endsWith(".test"),
+  "Use fictional email addresses ending in .test for the classroom demo.",
+);
 
 const SignupDetails = CreateBusiness.extend({
   email,
@@ -39,8 +43,9 @@ export type OwnerSignupInput = z.input<typeof OwnerSignup>;
 export type ParsedOwnerSignup = z.output<typeof OwnerSignup>;
 
 export function isLocalOwnerSignupEnabled() {
-  return process.env.NODE_ENV === "development";
+  return demoAccountsEnabled();
 }
+
 
 /*
  * Creates a local-demo owner and one private business atomically. The email is

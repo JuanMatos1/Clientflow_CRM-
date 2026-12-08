@@ -184,6 +184,7 @@ jobs:
             --name "$AZURE_CONTAINER_APP" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$IMAGE" \
+            --set-env-vars "CLIENTFLOW_CLASSROOM_DEMO=1" "CLIENTFLOW_DEMO_EXPIRES_AT=$AZURE_EXPIRES_AT" \
             --revision-suffix "r${GITHUB_RUN_NUMBER}"
           new_revision=$(az containerapp show \
             --name "$AZURE_CONTAINER_APP" \
@@ -228,6 +229,11 @@ jobs:
             exit 1
           fi
           demo=$(curl --silent --show-error --fail --max-time 15 "https://${revision_fqdn}/sites/clientflow-public-demo")
+          login=$(curl --silent --show-error --fail --max-time 30 "https://${revision_fqdn}/login")
+          if ! grep -Fq "Use test developer" <<< "$login" || ! grep -Fq "Shared classroom demo" <<< "$login"; then
+            echo "::error::The classroom CRM entry did not expose the expected sign-in controls; existing traffic remains unchanged."
+            exit 1
+          fi
           if ! grep -Fq "Messages disabled in preview" <<< "$demo"; then
             echo "::error::The public demo site was not available in preview mode; existing traffic remains unchanged."
             exit 1

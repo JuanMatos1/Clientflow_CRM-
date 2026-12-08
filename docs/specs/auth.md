@@ -3,6 +3,16 @@ type: infrastructure
 ---
 # Email and password establish revocable database sessions
 
+The isolated hosted classroom app explicitly permits development-only test
+identities and fictional `.test` signup through the expiring policy in
+[hosted classroom demo](auth/hosted-classroom-demo.md). References to local-only
+demo flows below include that explicit exception; ordinary production keeps
+them disabled. Configured classroom expiry rejects all authentication and
+sessions, including nonfixture users, while Secure cookies remain enabled.
+Only the private main developer manages developer accounts through
+[developer account management](auth/developer-account-management.md), under
+ADR-0023 and ADR-0024. Shared test accounts never receive that capability.
+
 The login page offers Developer and Business owner sign-in. The selected option must match the stored account role; it never assigns privileges. Developers log in to the existing Clientflow dashboard. Developers provision accounts with single-use password-setup links; owners set their private password before using the CRM. Previously issued temporary passwords remain supported. Local development also offers the unverified demo signup described by [owner self-service signup](businesses/owner-self-service-signup.md) and [ADR-0018](../adr/0018-local-demo-owner-signup.md). Production self-service signup remains disabled until email verification is implemented.
 
 ## Identity and authorization
@@ -10,7 +20,7 @@ The login page offers Developer and Business owner sign-in. The selected option 
 - currentUserId() resolves an unexpired regular session and returns null for missing, expired, or activation-only sessions. Every private entry calls it before data access. Pages redirect signed-out visitors to /login; APIs return the standard UNAUTHENTICATED 401 error.
 - The clientflow_session cookie carries a 32-byte random opaque token. Only its SHA-256 digest is stored in Session. Regular sessions expire after 30 days; activation sessions after 15 minutes. Cookies are HTTP-only, SameSite=Lax, scoped to /, and Secure in production.
 - Legacy user-ID cookies, GitHub cookies, headers, and environment identity shortcuts do not authenticate.
-- Developer roles are assigned only through the explicit local provisioning command. Developer business reads require that user's DeveloperBusinessAccess grant; owner CRM access requires active Employee membership. Foreign and unknown resources return 404.
+- Developers are created by explicit maintenance provisioning or the activated private main developer's account-management flow. Main authority is bootstrapped explicitly and checked from the database. Developer business reads require that user's DeveloperBusinessAccess grant; owner CRM access requires active Employee membership. Foreign and unknown resources return 404.
 - The login page redirects existing activation sessions to /change-password, developers to /, and owners to /owner. Password replacement and an existing owner session also return to /owner. The owner entry route redirects to the newest business calendar.
 - `/signup` and `POST /api/auth/signup` are available only in `NODE_ENV=development`; other runtimes return 404. On `/login`, a “Don't have an account? Sign up here!” link appears directly below the sign-in button and opens `/signup`. The link is available for either sign-in choice during development and is hidden outside development. Local demo signup collects a website plan, creates one account and business with an active OWNER membership, and stores the selected tier without verifying email. Displayed service prices and benefits are proposals, not activated subscriptions, payment processing, or a live support service. Signup does not claim or reset existing accounts.
 - Login, logout, and password replacement require a matching Origin. Server Actions retain Next.js Origin protection.
@@ -67,7 +77,7 @@ The owner login panel also offers Bakery, Barbershop, Salon, and Contact example
 
 The Example website selector lists only these four named businesses, with Bakery selected initially. Business dashboard is an owner feature, not an example business or login choice. The original fixed owner account remains usable by entering its credentials manually.
 
-Test-account IDs are fixed in packages/auth/src/test-accounts.ts. Both credential authentication and session resolution reject those identities unless NODE_ENV is development, including when a development database is reused. The fixture itself is not arbitrary self-registration; the separate local-only signup flow is described in the owner signup feature spec.
+Test-account IDs are fixed in packages/auth/src/test-accounts.ts. Both credential authentication and session resolution reject those identities unless local development or an active explicit classroom policy permits them, including when a development database is reused. The fixture itself is not arbitrary self-registration; simulated signup is described in the owner signup and hosted classroom feature specs.
 
 The optional interactive create-developer command still creates individually chosen developer credentials without exposing passwords as arguments. It is not required for classroom testing.
 

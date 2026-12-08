@@ -17,6 +17,6 @@ export async function POST(request: Request) {
   try {
     const session = await completeOwnerSetup(value.token, password.data.password);
     await startSession(session);
-    return Response.json({ redirectTo: "/owner" }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ redirectTo: session.redirectTo }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return authError(error); }
 }
