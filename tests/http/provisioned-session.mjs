@@ -31,12 +31,13 @@ export async function developerSession() {
   developerCookie = result.cookie;
   return developerCookie;
 }
-export async function ownerFixture(label) {
+export async function ownerFixture(label, websiteTemplate = "CONTACT") {
   const email = `${label}-${nonce}@example.test`;
   const developer = await developerSession();
   const created = await call("/api/Business", { method: "POST", cookie: developer, body: {
     name: `Drill ${label}`, description: "Disposable business for verification", owner_email: email,
     email, first_name: "Test", last_name: "Owner", phone_number: "2125550142", business_type: "OTHER",
+    website_template: websiteTemplate,
   } });
   assert.equal(created.status, 201, "Provisioning failed");
   const { business, temporaryPassword } = created.body.business;

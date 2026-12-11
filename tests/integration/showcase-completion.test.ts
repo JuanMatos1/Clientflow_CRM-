@@ -52,7 +52,7 @@ describe("showcase booking setup", () => {
     expect(await db.prisma.location.count({ where: { business_id: businessId } })).toBe(1);
   });
 
-  it("enables the public CTA only for configured CRM access and keeps contact available otherwise", async () => {
+  it("keeps salon booking navigation available while entitlement controls actual booking", async () => {
     await domain.saveOwnerService(ownerId, { businessId, name: "Haircut", description: "Demo appointment", durationMinutes: 30 });
     await domain.addBusinessHoursInterval(ownerId, { businessId, dayOfWeek: 1, startTime: "09:00", endTime: "17:00" });
     expect(await domain.isPublicBookingReady(businessId)).toBe(true);
@@ -62,7 +62,8 @@ describe("showcase booking setup", () => {
     await db.prisma.demoSubscription.create({ data: { businessId, plan: "STANDARD", status: "ACTIVE", periodEnd: new Date(Date.now() + 86400000) } });
     expect(await domain.isPublicBookingReady(businessId)).toBe(false);
     html = renderToStaticMarkup(BusinessWebsite({ site: { ...site!, bookingAvailable: false } }));
-    expect(html).not.toContain(`/book/${businessId}`);
+    expect(html).toContain(`/book/${businessId}`);
+    expect(html).toContain("Online booking is not ready yet");
     expect(html).toContain('href="#contact"');
     await expect(domain.createOwnerLocation(ownerId, { businessId, name: "Second", address: "200 Example Street" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await db.prisma.demoSubscription.update({ where: { businessId }, data: { plan: "CRM", status: "CANCELED" } });

@@ -4,7 +4,7 @@ type: infrastructure
 # Email and password establish revocable database sessions
 
 The isolated hosted classroom app explicitly permits development-only test
-identities and fictional `.test` signup through the expiring policy in
+identities through the expiring policy in
 [hosted classroom demo](auth/hosted-classroom-demo.md). References to local-only
 demo flows below include that explicit exception; ordinary production keeps
 them disabled. Configured classroom expiry rejects all authentication and
@@ -13,7 +13,7 @@ Only the private main developer manages developer accounts through
 [developer account management](auth/developer-account-management.md), under
 ADR-0023 and ADR-0024. Shared test accounts never receive that capability.
 
-The login page offers Developer and Business owner sign-in. The selected option must match the stored account role; it never assigns privileges. Developers log in to the existing Clientflow dashboard. Developers provision accounts with single-use password-setup links; owners set their private password before using the CRM. Previously issued temporary passwords remain supported. Local development also offers the unverified demo signup described by [owner self-service signup](businesses/owner-self-service-signup.md) and [ADR-0018](../adr/0018-local-demo-owner-signup.md). Production self-service signup remains disabled until email verification is implemented.
+The login page offers Developer and Business owner sign-in. The selected option must match the stored account role; it never assigns privileges. Developers log in to the existing Clientflow dashboard. Developers provision accounts with single-use password-setup links; owners set their private password before using the CRM. Previously issued temporary passwords remain supported. Website creation is exclusively developer-provisioned under [ADR-0025](../adr/0025-developer-only-website-creation.md); owner and anonymous self-creation are disabled.
 
 ## Identity and authorization
 
@@ -22,7 +22,7 @@ The login page offers Developer and Business owner sign-in. The selected option 
 - Legacy user-ID cookies, GitHub cookies, headers, and environment identity shortcuts do not authenticate.
 - Developers are created by explicit maintenance provisioning or the activated private main developer's account-management flow. Main authority is bootstrapped explicitly and checked from the database. Developer business reads require that user's DeveloperBusinessAccess grant; owner CRM access requires active Employee membership. Foreign and unknown resources return 404.
 - The login page redirects existing activation sessions to /change-password, developers to /, and owners to /owner. Password replacement and an existing owner session also return to /owner. The owner entry route redirects to the newest business calendar.
-- `/signup` and `POST /api/auth/signup` are available only in `NODE_ENV=development`; other runtimes return 404. On `/login`, a “Don't have an account? Sign up here!” link appears directly below the sign-in button and opens `/signup`. The link is available for either sign-in choice during development and is hidden outside development. Local demo signup collects a website plan, creates one account and business with an active OWNER membership, and stores the selected tier without verifying email. Displayed service prices and benefits are proposals, not activated subscriptions, payment processing, or a live support service. Signup does not claim or reset existing accounts.
+- `/signup` is request-only onboarding in local/active classroom mode. Developers go to provisioning; owners and visitors can request developer assistance. Standard signup POSTs return 404 and never create accounts or websites.
 - Login, logout, and password replacement require a matching Origin. Server Actions retain Next.js Origin protection.
 - Behind Azure HTTPS ingress, Origin must match the request host and exactly the
   app or current revision hostname derived from Azure's runtime metadata. Missing,
@@ -57,7 +57,7 @@ The login page offers Developer and Business owner sign-in. The selected option 
   compatibility provisioning API.
 
 - Emails are normalized and validated in packages/domain. Login does not create or claim arbitrary accounts. Passwords are not trimmed or lowercased.
-- The local demo signup route validates a new owner and business, stores the selected website plan, creates them with the OWNER membership atomically, and authenticates the new owner. Its signup email is not verified; it is unavailable outside development.
+- Website creation requires authenticated developer provisioning. Retired signup and owner-websites domain calls reject creation with no writes.
 - Salted scrypt hashes use N=32768, r=8, p=3, a random 16-byte salt, and a 64-byte key with timing-safe comparison. Credential format is scrypt$saltHex$keyHex; no plaintext password is stored or logged. Unknown emails perform equivalent hashing work.
 - New passwords contain 15-128 characters and match confirmation. Login permits existing passwords up to 128 characters.
 - Temporary passwords are generated randomly, expire after 24 hours, and are consumed atomically on first successful login. Their session only authorizes password replacement and logout.
@@ -81,7 +81,7 @@ The owner login panel also offers Bakery, Barbershop, Salon, and Contact example
 
 The Example website selector lists only these four named businesses, with Bakery selected initially. Business dashboard is an owner feature, not an example business or login choice. The original fixed owner account remains usable by entering its credentials manually.
 
-Test-account IDs are fixed in packages/auth/src/test-accounts.ts. Both credential authentication and session resolution reject those identities unless local development or an active explicit classroom policy permits them, including when a development database is reused. The fixture itself is not arbitrary self-registration; simulated signup is described in the owner signup and hosted classroom feature specs.
+Test-account IDs are fixed in packages/auth/src/test-accounts.ts. Both credential authentication and session resolution reject those identities unless local development or an active explicit classroom policy permits them, including when a development database is reused. The fixture itself is not arbitrary self-registration; website creation remains developer-only. Empty fixed Salon and Barbershop examples receive fictional booking setup under the salon and barbershop booking spec; subsequent logins preserve owner changes.
 
 The optional interactive create-developer command still creates individually chosen developer credentials without exposing passwords as arguments. It is not required for classroom testing.
 

@@ -32,4 +32,5 @@ that supersedes the old one.
 | 0022 | [Distinct database names for approved regional recovery attempts](0022-student-demo-regional-database-names.md) | Accepted |
 | 0023 | [Expiring hosted classroom CRM demo](0023-hosted-classroom-crm-demo.md) | Accepted |
 | 0024 | [Private main developer and developer account management](0024-main-developer-account-management.md) | Accepted |
+| 0025 | [Developer-only website creation](0025-developer-only-website-creation.md) | Accepted |
 EOF

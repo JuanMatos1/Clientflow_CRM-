@@ -68,14 +68,14 @@ which redirects signed-out visitors there). The student Container App uses
 `CLIENTFLOW_CLASSROOM_DEMO=1` and `CLIENTFLOW_DEMO_EXPIRES_AT` matching its
 original `AZURE_EXPIRES_AT`; it still runs the production image with Secure
 cookies. Missing/invalid/expired classroom policy does not enable test accounts
-or signup. A configured expired policy rejects all private classroom sessions.
+or self-registration. A configured expired policy rejects all private classroom sessions.
 
 Before activation, verify the database contains only intended fictional demo
 records and the explicitly provisioned private main account; stop for review
 if unrelated users or CRM records exist. Do not copy local data or `.env` files.
 Use the displayed developer/owner test controls to exercise dashboards, scoped
-CRM records, and website examples. Hosted signup requires fictional `.test`
-owner and business emails. The shared notice applies to public test accounts;
+CRM records, and website examples. Website creation is developer-only; the request page collects fictional
+contact details without creating an account or website. The shared notice applies to public test accounts;
 they cannot administer developer accounts.
 
 Bootstrap the private main independently through

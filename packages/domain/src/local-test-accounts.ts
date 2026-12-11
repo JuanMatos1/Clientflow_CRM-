@@ -127,6 +127,29 @@ export async function ensureLocalTestAccounts(email: string) {
   if (activateSubscription) await simulateSubscription(LOCAL_TEST_ACCOUNTS.developer.id, {
     businessId: "local-test-business", scenario: "PAY_SUCCESS", plan: "CRM", expectedVersion: 0,
   });
+  if (email === LOCAL_TEST_ACCOUNTS.developer.email || email === LOCAL_TEST_ACCOUNTS.teammate.email) {
+    for (const account of LOCAL_WEBSITE_TEST_ACCOUNTS.filter(item => item.template === "SALON" || item.template === "BARBERSHOP")) {
+      await ensureWebsiteTestAccount(account);
+    }
+  }
+}
+
+async function ensureDemoAppointments(tx: Prisma.TransactionClient, businessId: string, template: string) {
+  if (!demoAccountsEnabled() || !["SALON", "BARBERSHOP"].includes(template) || businessId !== `local-website-example-${template.toLowerCase()}`) return;
+  const owner = LOCAL_WEBSITE_TEST_ACCOUNTS.find(item => item.template === template)!;
+  const business = await tx.business.findFirst({ where: { id: businessId, websiteTemplate: owner.template,
+    employees: { some: { user_id: owner.id, role: "OWNER", is_active: true } } }, select: { id: true } });
+  if (!business) return;
+  const counts = await Promise.all([tx.location.count({ where: { business_id: businessId } }),
+    tx.service.count({ where: { business_id: businessId } }), tx.businessHoursInterval.count({ where: { businessId } }),
+    tx.bookingStaff.count({ where: { businessId } })]);
+  if (counts.some(Boolean)) return;
+  await tx.location.create({ data: { business_id: businessId, name: "Demo studio", address: "100 Fictional Street" } });
+  await tx.service.create({ data: { business_id: businessId, name: "Demo haircut", description: "Fictional demo appointment", category: "Hair", duration_minutes: 30, base_price: 0, is_Active: true } });
+  const staff = await tx.bookingStaff.create({ data: { businessId, name: template === "SALON" ? "Demo stylist" : "Demo barber" } });
+  const days = [1, 2, 3, 4, 5];
+  await tx.businessHoursInterval.createMany({ data: days.map(dayOfWeek => ({ businessId, dayOfWeek, startTime: "09:00", endTime: "17:00" })) });
+  await tx.bookingStaffHours.createMany({ data: days.map(dayOfWeek => ({ bookingStaffId: staff.id, dayOfWeek, startTime: "09:00", endTime: "17:00" })) });
 }
 
 async function seedBakeryExamples(tx: Prisma.TransactionClient, businessId: string) {
@@ -169,6 +192,7 @@ async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOU
     const existing = await tx.business.findFirst({ where: { websiteTemplate: template, employees: { some: { user_id: account.id, role: "OWNER", is_active: true } } }, orderBy: { created_at: "asc" } });
     if (existing) {
       if (template === "BAKERY") await seedBakeryExamples(tx, existing.id);
+      await ensureDemoAppointments(tx, existing.id, template);
       return null;
     }
     // Reuse only branded synthetic examples already granted to the local developer.
@@ -188,6 +212,7 @@ async function ensureWebsiteTestAccount(account: typeof LOCAL_WEBSITE_TEST_ACCOU
     } });
     await tx.developerBusinessAccess.createMany({ data: [LOCAL_TEST_ACCOUNTS.developer, LOCAL_TEST_ACCOUNTS.teammate].map(developer => ({ developerId: developer.id, businessId: business.id })), skipDuplicates: true });
     if (template === "BAKERY") await seedBakeryExamples(tx, business.id);
+    await ensureDemoAppointments(tx, business.id, template);
     if (restored) return null;
     await createPendingDemoSubscription(tx, business.id, LOCAL_TEST_ACCOUNTS.developer.id, "CRM");
     return business.id;

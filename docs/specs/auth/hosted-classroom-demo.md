@@ -13,7 +13,7 @@ websites. A fictional business's public preview does not expose that project.
 
 - `packages/auth/src/`: shared runtime demo policy, authentication and sessions.
 - `packages/domain/src/local-test-accounts.ts`: existing synthetic fixtures.
-- `packages/domain/src/owner-signup.ts`: simulated owner signup and websites.
+- `packages/domain/src/owner-signup.ts`: retired self-creation guards and request-page availability.
 - `apps/web/app/login/`, `apps/web/app/signup/`, and the app layout: entry UI.
 - `infra/application.bicep`: dedicated student app configuration.
 - `.github/workflows/ci.yml`: classroom entry smoke verification.
@@ -41,15 +41,13 @@ The hosted app displays a shared classroom notice instructing visitors to use
 fictional data and explaining shared test-account access. The existing public
 business preview remains a secondary page, not the classroom entry URL.
 
-The signup link and simulated signup/website flow are enabled in active hosted
-mode. Hosted signup requires `.test` login and business email addresses, shows
-the requirement, and returns the standard validation error for other domains.
-Signup creates the owner, business, membership, and simulated plan atomically;
-it never claims an existing account. Local signup retains its current behavior.
-Email delivery and real payments remain unavailable.
+The website-request link opens consultation without creating an owner or business.
+Only developers provision websites and owner activation, under
+[developer-only creation](../businesses/developer-only-website-creation.md).
+Standard signup and owner self-creation APIs remain closed in classroom mode.
 
 Invalid or expired configured hosted mode rejects authentication, sessions,
-signup, and private CRM access for fixed and signup-created users. New hosted
+signup, and private CRM access for fixed and existing owner users. New hosted
 sessions end no later than the demo expiry. The login explains that the demo
 is unavailable or expired. Resource teardown retains the original expiry.
 
@@ -67,8 +65,8 @@ activation for review. Existing local data and credentials are never copied.
 | Correct test developer credentials | Create/reuse synthetic fixtures and open the developer dashboard |
 | Correct test owner credentials | Open the authorized owner workspace and examples |
 | Production without the explicit flag | Hide test controls and reject fixed test identities |
-| Hosted signup with a real email domain | Reject with the standard validation response |
-| Hosted signup with fictional `.test` emails | Create the simulated owner and business atomically |
+| Any standard self-signup POST | 404 without creating an owner or business |
+| Website consultation request | Request-only workflow; developers create websites |
 | Wrong account type or foreign business ID | Reject login or return 404 without granting a role |
 | Classroom expiry reached, existing regular session | Reject private access and require sign-in; no further demo login |
 | Local development without hosted flags | Preserve current local demo behavior |
@@ -77,13 +75,13 @@ activation for review. Existing local data and credentials are never copied.
 
 Run pnpm test, pnpm typecheck, pnpm build, provisioning validation, and both
 Bicep builds. Tests exercise actual password/session behavior, fixture gating,
-role and business boundaries, signup validation, and the invalid/expired time
+role and business boundaries, self-creation rejection, and the invalid/expired time
 boundaries. Ordinary production rejection remains covered.
 
 On Azure, follow the signed-out root to `/login`, compare it with the requested
 layout, sign in as both roles using displayed test controls, and verify the
 developer dashboard, owner workspace, example websites, and one synthetic CRM
-write/read. Check the shared notice and signup rules. Confirm database/blob/
+write/read. Check the shared notice and developer-only creation rules. Confirm database/blob/
 queue health, unchanged original expiry, and active scheduled cleanup.
 
 ## Constraints & decisions

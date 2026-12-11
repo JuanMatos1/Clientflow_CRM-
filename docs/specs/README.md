@@ -36,6 +36,9 @@ store issue state. See [CONTRIBUTING](../../CONTRIBUTING.md) for the full arc.
 |---|---|---|---|
 | [developer provisioning](businesses/developer-provisioning.md) | feature | Browser role login, developer dashboard, business setup, and owner activation | 0014, 0015 |
 
+| [developer-only website creation](businesses/developer-only-website-creation.md) | feature | Developer provisioning, request-only onboarding, and closed owner creation | 0025 |
+| [owner live website](businesses/owner-live-website.md) | feature | Clearly labeled published website access from every owner dashboard | 0016 |
+
 ### Business websites
 
 | Doc | Type | What it covers | Key ADRs |
@@ -83,4 +86,6 @@ Business creation and customer selection are described by [Create business](busi
 | Doc | Type | What it covers | Key ADRs |
 |---|---|---|---|
 | [customer calendar](appointments/customer-calendar.md) | feature | Schedule customer appointments on a shared monthly calendar | 0009, 0012 |
+| [salon and barbershop booking](appointments/salon-barbershop-booking.md) | feature | Prominent appointment actions and owner barber/stylist availability controls | 0009, 0012 |
 | [customer booking](appointments/customer-booking.md) | feature | Owner-managed business hours, services, staff availability, and public customer booking | 0009, 0012 |
+| [branded public booking](appointments/branded-public-booking.md) | feature | Website-matched public appointment layout for all four templates | 0016 |
