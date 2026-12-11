@@ -121,6 +121,9 @@ export function BusinessWebsite({ site, preview = false, catalogPreview = false,
   const content = site.websiteContent ?? defaults;
   const customized = Boolean(site.websiteContent) && JSON.stringify(content.offerings) !== JSON.stringify(defaults.offerings);
   const isDark = site.websiteTemplate === "BARBERSHOP";
+  const appointmentTemplate = site.websiteTemplate === "SALON" || site.websiteTemplate === "BARBERSHOP";
+  const bookingHref = !preview && site.id ? `/book/${encodeURIComponent(site.id)}` : undefined;
+  const bookingAction = (navigation = false) => <a href={bookingHref} role={!bookingHref ? "link" : undefined} aria-disabled={!bookingHref || undefined} tabIndex={!bookingHref ? 0 : undefined} aria-describedby={!navigation ? "appointment-booking-status" : undefined} className={navigation ? "site-booking-nav" : "site-button site-appointment-button"}>Book an Appointment <span aria-hidden="true">↗</span></a>;
   const chosenTextColor = content.textColor === "INK"
     ? undefined
     : isDark
@@ -198,15 +201,15 @@ export function BusinessWebsite({ site, preview = false, catalogPreview = false,
     {preview && <div className="site-preview-banner">Preview · contact messages are disabled.</div>}
     <div className="site-shell">
       <header className={`site-nav${editorClass("header")}`} {...sectionProps("header", "header")}>{controls("header")}<a href="#home" className="site-brand">{imageSections.header[0] ? <img src={imageSource("header", 0)} alt="" className="site-logo" /> : <span className="site-brand-mark" aria-hidden="true">{site.name.slice(0,1)}</span>}{text("name", site.name)}</a>
-        <nav aria-label="Business website"><a href="#about">Our story</a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-nav-contact" aria-disabled={preview && !catalogPreview || undefined}>See our products <span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}{!preview && site.id && site.bookingAvailable ? <a href={`/book/${encodeURIComponent(site.id)}`} className="site-nav-contact">Book online <span aria-hidden="true">↗</span></a> : null}<a href="#contact" className="site-nav-contact">Get in touch <span aria-hidden="true">↗</span></a></nav>
+        <nav aria-label="Business website"><a href="#about">Our story</a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-nav-contact" aria-disabled={preview && !catalogPreview || undefined}>See our products <span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}{appointmentTemplate ? bookingAction(true) : null}{!appointmentTemplate && !preview && site.id && site.bookingAvailable ? <a href={`/book/${encodeURIComponent(site.id)}`} className="site-nav-contact">Book online <span aria-hidden="true">↗</span></a> : null}<a href="#contact" className="site-nav-contact">Get in touch <span aria-hidden="true">↗</span></a></nav>
       </header>
       {imageGallery("header", imageSections.header.slice(1), "header", "site-header-gallery", 1)}
       <main>
         <section id="home" className={`site-hero${editorClass("hero")}`} {...sectionProps("hero", "hero")}>
           {controls("hero")}
           <div className="site-hero-copy"><p className="site-eyebrow">{text("eyebrow", content.eyebrow)}</p><h1>{text("headline", content.headline)}</h1><p className="site-description">{text("description", site.description)}</p>
-            <div className="site-hero-actions"><a href="#contact" className="site-button">{text("buttonLabel", content.buttonLabel)}<span aria-hidden="true">↗</span></a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-button site-button-secondary" aria-disabled={preview && !catalogPreview || undefined}>See our products<span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}</div>
-            <div className="site-hero-footnote"><span className="site-tiny-line" />{site.name} · {template.label === "Contact" ? "Independent & approachable" : "Your neighborhood, thoughtfully served"}</div>
+            <div className="site-hero-actions">{appointmentTemplate && bookingAction()}<a href="#contact" className={appointmentTemplate ? "site-button site-button-secondary" : "site-button"}>{text("buttonLabel", content.buttonLabel)}<span aria-hidden="true">↗</span></a>{site.id && site.websiteTemplate === "BAKERY" ? <a href={catalogPreview ? "#preview-products" : preview ? undefined : `/sites/${encodeURIComponent(site.id)}/shop`} className="site-button site-button-secondary" aria-disabled={preview && !catalogPreview || undefined}>See our products<span aria-hidden="true">{catalogPreview ? "↓" : "↗"}</span></a> : null}</div>
+            {appointmentTemplate && <p id="appointment-booking-status" className="site-booking-status">{preview ? "Preview: booking opens on the published website after setup." : site.bookingAvailable ? "Choose your service, team member, and an available time." : "Online booking is not ready yet. Contact us to schedule an appointment."}</p>}<div className="site-hero-footnote"><span className="site-tiny-line" />{site.name} · {template.label === "Contact" ? "Independent & approachable" : "Your neighborhood, thoughtfully served"}</div>
           </div>
           {imageSections.hero.length > 0 ? imageGallery("hero", imageSections.hero, "hero", "site-hero-gallery") : <BrandArtwork template={site.websiteTemplate} />}
         </section>

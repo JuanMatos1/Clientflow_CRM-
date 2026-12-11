@@ -72,4 +72,11 @@
 .site-nav,.site-section-heading{flex-wrap:wrap}
 .site-brand-mark,.site-logo{flex-shrink:0}
 .site-button{max-width:100%;min-width:0}
+.business-site .site-booking-nav,.business-site .site-appointment-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:12px 20px;border:2px solid transparent;border-radius:6px;background:#663f35;color:#fffaf5;font:700 15px/1.4 Arial,sans-serif;text-decoration:none;text-align:center}
+.site-theme-barbershop .site-booking-nav,.site-theme-barbershop .site-appointment-button{background:#e2bb7e;color:#151c1b}
+.site-theme-salon .site-button-secondary,.site-theme-barbershop .site-button-secondary{background:transparent;color:var(--site-text);border:1px solid var(--site-border)}
+.business-site .site-booking-nav[aria-disabled=true],.business-site .site-appointment-button[aria-disabled=true]{cursor:not-allowed;border-style:dashed;border-color:currentColor}
+.business-site .site-booking-nav:focus-visible,.business-site .site-appointment-button:focus-visible{outline:3px solid var(--site-text);outline-offset:4px}
+.business-site .site-booking-status{margin:16px 0 0;color:var(--site-text);font-size:14px;line-height:1.6;max-width:480px}
+@media(max-width:760px){.business-site .site-booking-nav{padding:10px 12px;font-size:13px}.business-site .site-appointment-button{width:100%}.site-hero-actions{flex-wrap:wrap}}
 @media(min-width:761px){.site-hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.site-about{grid-template-columns:repeat(2,minmax(0,1fr))}.site-contact{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.site-offering-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

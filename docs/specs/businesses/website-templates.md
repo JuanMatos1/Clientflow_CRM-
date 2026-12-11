@@ -43,6 +43,9 @@ The project team needs repeatable starting points for business websites instead 
 - A newly created template site is available at `/sites/<businessId>` on the same local app. The confirmation retains the one-time owner credential handoff and adds `Open website` and `Back to dashboard` actions.
 - The business detail screen and dashboard card provide the saved website link. Different businesses using the same template render their own supplied details.
 - A configured website includes a `Book online` link to that business's public booking page. The page exposes only that business's active booking choices and available times; owner-managed hours, services, staff display names, and appointment rules are described in [customer booking](../appointments/customer-booking.md).
+- Salon and Barbershop use prominent **Book an Appointment** navigation and hero
+  actions that open a contact fallback before setup is complete; see
+  [salon and barbershop booking](../appointments/salon-barbershop-booking.md).
 - Existing businesses without website settings do not become public automatically. Their public site returns 404. This feature does not backfill or publish legacy business records.
 - No cloud deployment, custom domain, or separate generated application is required. The website is an additional route in Clientflow backed by the saved business record.
 

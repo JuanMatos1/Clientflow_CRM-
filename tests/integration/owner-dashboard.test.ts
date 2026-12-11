@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DemoPlan } from "../../packages/domain/src/subscription-access";
-type Business = { id: string; name: string; description: string; websiteTemplate: "BARBERSHOP" | "BAKERY" | null; demoSubscription: { plan: DemoPlan; status: string; periodEnd: Date | null; periodStart?: Date | null } | null };
+type Business = { id: string; name: string; description: string; websiteTemplate: "BARBERSHOP" | "BAKERY" | "SALON" | "CONTACT" | null; demoSubscription: { plan: DemoPlan; status: string; periodEnd: Date | null; periodStart?: Date | null } | null };
 const state = vi.hoisted(() => ({ userId: "owner-user" as string | null, developer: false, businesses: [] as Business[], reads: vi.fn(), bookings: vi.fn() }));
 vi.mock("../../packages/auth/src/index", () => ({ currentUserId: async () => state.userId }));
 vi.mock("../../packages/domain/src/index", () => ({ getUser: async () => ({ isDeveloper: state.developer }), listOwnerDashboardBusinesses: async (...args: unknown[]) => { state.reads(...args); return state.businesses; } }));
@@ -17,6 +17,28 @@ beforeEach(() => {
   state.businesses = [{ id: "selected-business", name: "Corner Chair", description: "A local shop", websiteTemplate: "BARBERSHOP", demoSubscription: { plan: "CRM", status: "ACTIVE", periodEnd: new Date(Date.now() + 86400000) } }];
 });
 describe("business owner dashboard", () => {
+  it.each(["BARBERSHOP", "SALON", "BAKERY", "CONTACT"] as const)("opens the selected %s live site separately from its preview", async template => {
+    state.businesses[0].websiteTemplate = template;
+    state.businesses.push({ ...state.businesses[0], id: "another-business", name: "Another business" });
+    const html = await render("another-business");
+    const section = html.match(/<section[^>]*aria-labelledby="od-live-website-heading"[^>]*>([\s\S]*?)<\/section>/)![1];
+    expect(section).toContain("Live website");
+    expect(section).toContain("Another business");
+    expect(section).toContain('href="/sites/another-business"');
+    expect(section).not.toContain('/sites/selected-business');
+    expect(section).toContain('target="_blank"');
+    expect(section).toContain('rel="noopener noreferrer"');
+    expect(section).toContain("Open live website");
+    expect(section).toContain("Opens in a new tab");
+    expect(html).toContain('href="/website?businessId=another-business"');
+    expect(html).toContain("Preview the design");
+  });
+  it.each([["BARBERSHOP", "barbers"], ["SALON", "stylists"]] as const)("shows the scoped %s team-management entry", async (template, team) => {
+    state.businesses[0].websiteTemplate = template;
+    const html = await render();
+    expect(html).toContain(`Manage ${team} &amp; availability`);
+    expect(html).toContain('href="/calendar/hours?businessId=selected-business"');
+  });
   it("uses the actual plan name and exposes support after a previously activated plan is canceled", async () => {
     state.businesses[0].demoSubscription!.status = "CANCELED";
     state.businesses[0].demoSubscription!.periodStart = new Date(Date.now() - 86400000);
@@ -58,7 +80,7 @@ describe("business owner dashboard", () => {
   it("groups existing tools and keeps every link scoped to the selected owner business", async () => {
     const html = await render();
     expect(state.reads).toHaveBeenCalledExactlyOnceWith("owner-user");
-    for (const label of ["Business dashboard", "Website", "Customers", "Scheduling", "Account &amp; support", "Website inquiries", "Customer notes", "Appointment calendar", "Bookable services", "Business hours &amp; staff"]) expect(html).toContain(label);
+    for (const label of ["Business dashboard", "Website", "Customers", "Scheduling", "Account &amp; support", "Website inquiries", "Customer notes", "Appointment calendar", "Bookable services", "Manage barbers &amp; availability"]) expect(html).toContain(label);
     for (const href of ["/customers?businessId=selected-business", "/calendar?businessId=selected-business", "/subscription?businessId=selected-business", "/businesses/selected-business/website"]) expect(html).toContain(`href="${href}"`);
     expect(html).not.toContain("Your dashboard is still available");
   });
@@ -84,6 +106,7 @@ describe("business owner dashboard", () => {
       const html = await render();
       expect(html).toContain('href="/businesses/selected-business/website"');
       expect(html).toContain("Edit website");
+      expect(html).toContain('href="/sites/selected-business"');
       expect(html).not.toContain("Editing and inquiries become available");
     }
   });
@@ -92,6 +115,8 @@ describe("business owner dashboard", () => {
     const html = await render();
     expect(html).toContain("Legacy access"); expect(html).toContain("Your website is not configured yet");
     expect(html).toContain('href="/calendar?businessId=selected-business"'); expect(html).not.toContain('href="/website?');
+    expect(html).toContain("Your live website is not configured yet");
+    expect(html).not.toContain('href="/sites/');
   });
   it("selects an authorized business explicitly and rejects foreign or repeated IDs", async () => {
     state.businesses.push({ ...state.businesses[0], id: "second-business", name: "Second business" });
@@ -102,7 +127,10 @@ describe("business owner dashboard", () => {
     await expect(render(["selected-business", "second-business"])).rejects.toThrow("NOT_FOUND");
   });
   it("has an empty state without a business and preserves role boundaries", async () => {
+    expect(await render()).not.toContain("Create website");
     state.businesses = []; expect(await render()).toContain("No business workspace is linked");
+    expect(await render()).not.toContain("Open live website");
+    expect(await render()).not.toContain("Create website");
     state.developer = true; await expect(render()).rejects.toThrow("REDIRECT:/");
     state.userId = null; await expect(render()).rejects.toThrow("REDIRECT:/login");
   });

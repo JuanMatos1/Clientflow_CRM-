@@ -11,8 +11,8 @@ with email available as a fallback if they cannot answer the phone.
 
 ## Where it lives
 
-- `apps/web/app/login/login-form.tsx`: standard signup entry only.
-- `apps/web/app/signup/`: standard-template and tailored-service choices.
+- `apps/web/app/login/login-form.tsx`: website-request entry.
+- `apps/web/app/signup/`: request-only consultation.
 - `apps/web/app/request-custom-crm/`: compatibility entry for the signup choice.
 - `apps/web/app/api/custom-crm-requests/`: callback request submission.
 - `apps/web/app/custom-crm-requests/`: private developer request inbox.
@@ -33,11 +33,9 @@ with email available as a fallback if they cannot answer the phone.
 
 - The sign-in page has no separate custom CRM call to action. Its existing
   owner signup entry opens `/signup`.
-- Signup starts with two clearly labeled choices: use a standard website
-  template, or request a website and CRM tailored to the business.
-- Standard signup continues through the existing account, business, template,
-  and plan flow. The tailored choice opens its contact and callback form
-  within signup, with navigation back to the choice without submitting.
+- Signup opens consultation directly. Standard self-registration and owner
+  website creation are retired under [developer-only creation](developer-only-website-creation.md).
+  Requests create no business or owner account.
 - The tailored form requires contact name, phone number, email, a description
   of the website/CRM needs, and a preferred callback date, time, and time zone.
   Business name remains optional. Email is labeled as the fallback contact
@@ -102,8 +100,8 @@ with email available as a fallback if they cannot answer the phone.
 
 | State / input | Behavior |
 |---|---|
-| Owner selects standard website | Existing template and plan signup continues |
-| Owner selects tailored website | Contact details and preferred callback controls appear inside signup |
+| Owner requests a website | Consultation controls appear; no account or website is created |
+| Visitor opens signup | Contact details and preferred callback controls appear directly |
 | Owner submits a future time with phone and email | Request and developer notifications are saved together |
 | Phone cannot be reached at the requested time | Developer can use the stored fallback email to contact the owner manually |
 | Email or phone is missing, or callback is in the past | Submission is rejected with no request or notification |
@@ -126,8 +124,8 @@ with email available as a fallback if they cannot answer the phone.
   setup, expiry, single use, regeneration, no consumption on GET, transactional
   activation, and rejection of private CRM access before setup completes.
 - Manually open sign-in and verify the standalone custom CRM link is absent.
-- In local development, follow signup, select each option, and verify standard
-  signup retains its existing behavior. Submit a tailored request and verify
+- In local development, open signup and verify no password or template creation
+  controls appear. Submit a tailored request and verify
   the developer inbox contains the phone, fallback email, and correct time zone.
 - Complete the tailored path using only the keyboard and check it in a narrow
   viewport; field labels, errors, and the success message remain readable.
@@ -142,7 +140,7 @@ with email available as a fallback if they cannot answer the phone.
   consultation; the owner establishes their private password through the
   setup-link handoff rather than receiving a reusable developer-chosen password.
 - Setup links extend the existing restricted activation and mandatory password
-  replacement contracts. Standard owner signup remains unchanged. The reviewed
+  replacement contracts. Website creation is developer-only under ADR-0025. The reviewed
   implementation updates the authentication and developer-provisioning specs
   alongside these changes; it does not add active-account password recovery.
 - Callback scheduling records a preferred time. Live team availability,

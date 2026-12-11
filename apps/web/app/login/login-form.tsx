@@ -187,8 +187,8 @@ export default function LoginForm({ testAccounts, websiteTestAccounts, allowDemo
           </form>
 
           {allowDemoSignup ? <p className="mt-4 text-center text-sm text-slate-600">
-            Business owner? Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-indigo-700 underline underline-offset-2">Sign up here!</Link>
+            Need a website?{" "}
+            <Link href="/signup" className="font-semibold text-indigo-700 underline underline-offset-2">Request a website</Link>
           </p> : <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <p className="text-sm font-semibold text-amber-950">Your first sign-in</p>
             <p className="mt-1.5 text-xs leading-5 text-amber-900/80">

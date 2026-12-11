@@ -45,22 +45,10 @@ try{
   await navigate('/owner?businessId='+originalBusiness);
   console.log('PASS template login and website preview: '+kind);
  }
- const before=(await send('Network.getCookies',{urls:[base]})).cookies;
- await evaluate(`Array.from(document.querySelectorAll('a')).find(a=>a.textContent==='Create website').click()`);
- await until(`location.pathname==='/signup'&&!!document.querySelector('input[name="name"]')`);
- assert.equal(await evaluate(`document.querySelectorAll('input[type="password"],input[name="owner_email"]').length`),0);
- const values={name:'Second Studio',description:'A second website under the same owner account',email:'second@example.test',phone_number:'2125550199',billing_street:'10 Test Street',billing_city:'New York',billing_state:'NY',billing_zip:'10001'};
- for(const [name,value] of Object.entries(values)){await evaluate(`document.querySelector('form [name="${name}"]').focus()`);await send('Input.insertText',{text:value});}
- assert.deepEqual(await evaluate(`Array.from(document.querySelector('form').elements).filter(e=>e.willValidate&&!e.checkValidity()).map(e=>({name:e.name,value:e.value,message:e.validationMessage}))`),[],'Required website details must be filled');
- await button('Create website & continue');await until(`location.pathname==='/subscription'&&!!document.querySelector('main h1')`);
- const added=await evaluate(`new URL(location.href).searchParams.get('businessId')`);assert.notEqual(added,originalBusiness);
- const after=(await send('Network.getCookies',{urls:[base]})).cookies;
- for(const cookie of before)assert.equal(after.find(c=>c.name===cookie.name)?.value,cookie.value,'Website creation preserves session');
- await ownerLogin('contact@clientflow.test');
- const links=await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Choose your business"] a')).map(a=>a.getAttribute('href'))`);
- assert.ok(links.includes('/owner?businessId='+originalBusiness));assert.ok(links.includes('/owner?businessId='+added));
- await navigate('/owner?businessId='+added);assert.equal(await evaluate(`document.querySelector('.owner-workspace-business').textContent.trim()`),'Second Studio');
- console.log('PASS signed-in creation, unchanged session, checkout, and persistent multi-website access');
+ assert.equal(await evaluate(`Array.from(document.querySelectorAll('a')).some(a=>a.textContent==='Create website')`),false);
+ await navigate('/signup?option=standard');
+ assert.equal(await evaluate(`document.querySelectorAll('input[type="password"],select[name="website_template"]').length`),0);
+ console.log('PASS owners have request-only onboarding and no website creation control');
  await send('Network.clearBrowserCookies');await navigate('/login');await button('Use test developer');await button('Sign in as developer');await until(`location.pathname==='/'&&!!document.querySelector('#overview')`);
  await evaluate(`Array.from(document.querySelectorAll('a')).find(a=>a.textContent==='Create website').click()`);
  await until(`location.pathname==='/businesses/new'&&!!document.querySelector('form')`);

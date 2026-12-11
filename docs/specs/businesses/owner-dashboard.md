@@ -57,10 +57,12 @@ instead of dropping owners into a calendar, subscription screen, or customer lis
   business-details destination and cannot enter the owner role.
 - The owner home destination helper resolves to this dashboard for all plans.
   Dashboard rendering performs reads only and uses existing business data.
-- Local owners have a Create website action, including in the no-business state.
-  It opens the existing template form using their current account; additional
-  websites stay in the business switcher after later sign-ins. See
-  [owner signup](owner-self-service-signup.md) for creation and checkout behavior.
+- Website creation is developer-only, including when an owner has no business;
+  see [developer-only creation](developer-only-website-creation.md).
+- A prominent Live website section identifies the selected business and opens
+  its published site in a new tab for every template and plan. Missing website
+  configuration shows setup guidance without a link; see
+  [owner live website](owner-live-website.md).
 - With CRM eligibility, Scheduling also shows the next five non-canceled
   appointments starting today, with customer, service, location, and local date/
   time and a link to their calendar month. Refresh shows new public bookings.

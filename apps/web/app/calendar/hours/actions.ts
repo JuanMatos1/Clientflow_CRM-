@@ -40,7 +40,9 @@ async function completeUpdate(userId: string, businessId: string, update: () => 
   }
   revalidatePath("/calendar");
   revalidatePath("/owner");
-  redirect(scheduleUrl(businessId));
+  revalidatePath(`/sites/${businessId}`);
+  revalidatePath(`/book/${businessId}`);
+  redirect(`${scheduleUrl(businessId)}&saved=1`);
 }
 
 async function requireUser() {

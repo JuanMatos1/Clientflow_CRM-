@@ -23,6 +23,7 @@
 .od-locked{padding:16px 0 0;border-top:1px solid var(--owner-border)}.od-footnote{font-size:11px;color:var(--owner-muted);margin:14px 0 0}
 .od-notice{display:flex;justify-content:space-between;align-items:center;gap:24px;border:1px solid var(--owner-border);border-radius:15px;background:var(--owner-surface);padding:22px 24px;margin-bottom:24px}
 .od-notice h2{font-size:15px;font-weight:650;margin:0}.od-notice p{font-size:13px;color:var(--owner-muted);line-height:1.7;max-width:650px;margin:6px 0 0}
+.od-live-website h2{font-size:20px}.od-live-website .od-live-business{font-weight:600;color:var(--owner-text)}
 .od-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:10px 16px;border-radius:9px;background:var(--owner-accent);color:var(--owner-accent-text);font-size:13px;font-weight:600;text-decoration:none;flex-shrink:0}.od-button:hover{filter:brightness(1.08)}
 .od-switcher{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}.od-switcher a{display:inline-flex;align-items:center;min-height:44px;padding:8px 13px;border:1px solid var(--owner-border);border-radius:8px;color:var(--owner-text);font-size:13px;text-decoration:none}.od-switcher a[aria-current=page]{background:var(--owner-accent);color:var(--owner-accent-text)}
 .owner-dashboard a:focus-visible{outline:3px solid var(--owner-accent);outline-offset:4px}.od-empty{max-width:700px;padding:100px 24px;margin:auto}.od-empty h1{font-size:28px;font-weight:700}.od-empty p{margin-top:16px;line-height:1.7}

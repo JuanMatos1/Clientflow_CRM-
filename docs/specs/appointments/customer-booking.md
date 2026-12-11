@@ -46,10 +46,15 @@ Business owners need to manage their services, operating hours, and staff availa
   opening hours, with links that retain the selected business. A configured
   website is also required before sharing a public booking link.
 - A configured public business website links to that business's booking page. A customer can also open the booking page directly from its business-specific public URL.
-- The public website offers its booking link only with CRM-capable access,
+- Except for the Salon and Barbershop landing links below, the public website
+  offers its booking link only with CRM-capable access,
   an active location, active service, and at least one opening interval. Other
   sites retain the contact action. This capability is a public boolean; no
   membership, private record, or subscription data is exposed by the renderer.
+- Salon and Barbershop show a prominent Book an Appointment action in their
+  navigation and hero. The action always opens the public booking landing page;
+  incomplete setup shows a contact fallback instead of a disabled button. Their owner workspace names the team controls for barbers or
+  stylists; see [salon and barbershop booking](salon-barbershop-booking.md).
 - The public page shows only bookable services, the business's public location choices, public staff display names when configured, opening dates, and genuinely available appointment times. It never shows notes, customer lists, staff account details, inquiries, or another business's data.
 - The customer enters their name and contact details, chooses a service and location, and selects a date and available time. If the business has schedulable staff, the customer may select a staff member or choose any available staff member.
 - When no staff display names are configured, booking uses one shared business schedule and permits only one appointment at a time for an overlapping interval.
@@ -63,6 +68,9 @@ Business owners need to manage their services, operating hours, and staff availa
 - Existing internal appointment creation continues to require a signed-in active business employee and remains separate from public booking. The internal calendar shows both kinds of appointment with their customer, service, location, time, and assigned staff when applicable.
 - Signed-out owners are redirected to sign in. A user without active OWNER membership cannot manage business hours, services, staff availability, or that business's calendar; foreign and unknown resources return the same not-found result.
 - Public booking validates all submitted values on the server, limits request size, enforces same-origin writes and abuse limits, and returns only safe validation or availability errors. Raw database errors and submitted contact details are not returned in error responses or written to logs.
+
+The public appointment page follows the saved website identity and responsive
+form layout in [branded public booking](branded-public-booking.md).
 
 ## Examples
 

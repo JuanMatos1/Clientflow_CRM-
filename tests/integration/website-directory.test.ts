@@ -23,13 +23,9 @@ beforeAll(async () => {
     { id: "directory-pending-owner", mustChangePassword: true, temporaryExpiresAt: new Date(Date.now() + 86400000) },
     { id: "directory-expired-owner", mustChangePassword: true, temporaryExpiresAt: new Date(0) },
   ] });
-  const signup = await domain.createLocalOwnerSignup({
-    name: "Signed-up website", first_name: "Signup", last_name: "Owner", owner_email: "directory-owner@example.test",
-    password: "a private signup password", password_confirmation: "a private signup password",
-    email: "directory-business@example.test", phone_number: "2125550100", description: "An owner's Clientflow website",
-    business_type: "OTHER", website_template: "CONTACT", website_plan: "FREE",
-    billing_street: "1 Example Street", billing_city: "Example City", billing_state: "NY", billing_zip: "10001",
-  });
+  const owner = await db.prisma.user.create({ data: { email: "directory-owner@example.test" } });
+  const business = await db.prisma.business.create({ data: { name: "Signed-up website", business_type: "OTHER", websiteTemplate: "CONTACT", email: "directory-business@example.test", phone_number: "2125550100", developerAccess: { create: { developerId: identity.userId } }, employees: { create: { user_id: owner.id, role: "OWNER", first_name: "Existing", last_name: "Owner", email: "directory-owner@example.test", phone_number: "2125550100", hire_date: new Date() } }, demoSubscription: { create: { plan: "STANDARD", status: "PENDING" } } } });
+  const signup = { business, ownerId: owner.id };
   signupId = signup.business.id;
   for (const [id, ownerId, template, developerId] of [
     [hidden[0], signup.ownerId, null, identity.userId],

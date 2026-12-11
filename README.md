@@ -2,7 +2,7 @@
 
 Clientflow helps small service businesses keep customer details, relationship history, and appointments in one workspace.
 
-This repository is a local showcase for a business website, appointment booking, and CRM in one workspace. It includes development-only accounts, local owner signup, and simulated subscriptions; no payment provider or cloud account is needed.
+This repository is a local showcase for a business website, appointment booking, and CRM in one workspace. It includes development-only accounts, developer-only website creation, and simulated subscriptions; no payment provider or cloud account is needed.
 
 See [showcase scope](MVP.md) for the demo workflow and deferred production work.
 
@@ -66,7 +66,7 @@ Open http://localhost:3000/login and choose Developer or Business owner. For loc
 
 The developer opens the dashboard, selects Create business, and enters the business details plus the owner's login email. The saved business is linked to that owner's account. Share the single-use setup link displayed after creation; the owner opens it and chooses a private password. Previously issued temporary passwords remain supported through Business owner sign-in.
 
-The sample owner opens the business dashboard at `/owner`, then chooses Customers, Website, or Website inquiries for a linked business. During local development, `/login` also links to a demo owner signup at `/signup`; it creates one owner and business, skips email verification, and opens simulated subscription checkout. Use synthetic details only—billing details are not verified. This signup is unavailable outside local development. A second developer can use friend@clientflow.test with the same test password. Fixed test accounts are disabled outside local development unless the explicit, unexpired hosted classroom policy is enabled. Individual developer credentials can optionally be provisioned using the maintenance command described in [setup](docs/runbooks/developer-owner-setup.md).
+The sample owner opens `/owner` and manages assigned businesses. Owners cannot create websites; developers use client provisioning. `/signup` offers a consultation request only. Fixed demo accounts require local development or the explicit active classroom policy. See [developer-only creation](docs/specs/businesses/developer-only-website-creation.md).
 
 See the [feature spec](docs/specs/businesses/developer-provisioning.md). The selected public website is a route within Clientflow; no separate deployment, automated email, or subscription billing is created.
 
@@ -98,7 +98,7 @@ still apply; CRM and paid support retain their subscription requirements.
 
 Follow [the presenter walkthrough](docs/runbooks/project-walkthrough.md) to show developer provisioning, owner activation, website editing, contact inquiries, public booking, and simulated subscription changes. Use fictional business and customer details throughout.
 
-`pnpm dev` is the showcase runtime: ordinary production builds disable fixed test accounts and local signup; the isolated hosted classroom uses an explicit expiring exception. `pnpm build` checks that the app compiles; it is not a replacement for the local demo command.
+`pnpm dev` is the showcase runtime: ordinary production builds disable fixed test accounts; self-registration is closed in every runtime and the isolated hosted classroom uses an explicit expiring exception. `pnpm build` checks that the app compiles; it is not a replacement for the local demo command.
 
 ## Future SaaS direction
 
