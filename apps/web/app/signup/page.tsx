@@ -14,16 +14,16 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   if (session && (session.restricted || session.user.mustChangePassword)) redirect("/change-password");
   if (session?.user.isDeveloper) redirect("/businesses/new");
   const user = session ? await getUser(session.userId) : null;
-  await searchParams;
+  const { option } = await searchParams;
 
   return <main className="mx-auto max-w-3xl space-y-8 px-5 py-10">
     <header className="space-y-3">
       <Link href={user ? "/owner" : "/login"} className="inline-flex items-center justify-center rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{user ? "Back to dashboard" : "Back to sign in"}</Link>
-      <p className="text-sm font-semibold text-indigo-700">Website request</p>
-      <h1 className="text-3xl font-semibold">Talk to a developer about your website</h1>
-      <p className="text-sm leading-6 text-slate-600">{user ? "Your developer creates websites. You can request a new website or changes to an existing one." : "Describe your business and request a website or CRM from our developers."}</p>
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{isHostedClassroomConfigured() ? "Classroom demo: use fictional contact details. This request does not create an account or website." : "Demo only: use fictional contact details. A developer creates your website after consultation."}</p>
+      <p className="text-sm font-semibold text-indigo-700">{user ? "Website request" : "Business signup"}</p>
+      <h1 className="text-3xl font-semibold">{user ? "Talk to a developer about your website" : "Create your business website"}</h1>
+      <p className="text-sm leading-6 text-slate-600">{user ? "Your developer creates additional websites. You can request a new website or changes to an existing one." : "Choose from four website templates and three subscription plans, or request a tailored website and CRM if none fits your needs."}</p>
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{isHostedClassroomConfigured() ? "Classroom signup: use fictional account and business emails ending in .test, and fictional billing details. No email or real payment is sent." : "Demo only: email ownership is not verified. Use fictional contact and billing details. No real payment is collected."}</p>
     </header>
-    <SignupChoice initialChoice="tailored" />
+    <SignupChoice requestOnly={Boolean(user)} initialChoice={user || option === "tailored" ? "tailored" : option === "standard" ? "standard" : null} />
   </main>;
 }

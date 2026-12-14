@@ -11,8 +11,8 @@ with email available as a fallback if they cannot answer the phone.
 
 ## Where it lives
 
-- `apps/web/app/login/login-form.tsx`: website-request entry.
-- `apps/web/app/signup/`: request-only consultation.
+- `apps/web/app/login/login-form.tsx`: signup entry.
+- `apps/web/app/signup/`: standard signup and tailored consultation choices.
 - `apps/web/app/request-custom-crm/`: compatibility entry for the signup choice.
 - `apps/web/app/api/custom-crm-requests/`: callback request submission.
 - `apps/web/app/custom-crm-requests/`: private developer request inbox.
@@ -33,9 +33,11 @@ with email available as a fallback if they cannot answer the phone.
 
 - The sign-in page has no separate custom CRM call to action. Its existing
   owner signup entry opens `/signup`.
-- Signup opens consultation directly. Standard self-registration and owner
-  website creation are retired under [developer-only creation](developer-only-website-creation.md).
-  Requests create no business or owner account.
+- Anonymous signup offers standard website templates and subscription plans,
+  or tailored website and CRM consultation if none of the four templates fits.
+  Standard signup follows [signup restoration](signup-options-restoration.md).
+  Existing owners see consultation only. Tailored requests create no business
+  or owner account.
 - The tailored form requires contact name, phone number, email, a description
   of the website/CRM needs, and a preferred callback date, time, and time zone.
   Business name remains optional. Email is labeled as the fallback contact
