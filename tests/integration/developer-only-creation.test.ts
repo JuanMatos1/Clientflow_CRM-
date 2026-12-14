@@ -21,12 +21,12 @@ beforeAll(async () => {
   const { hashPassword } = await import("../../packages/auth/src/password");
   await db.prisma.user.createMany({ data: [{ id: "creation-owner", email: "owner@creation.test", passwordHash: await hashPassword(password) }, { id: "creation-developer", email: "developer@creation.test", isDeveloper: true, passwordHash: await hashPassword(password) }] });
 }, 30_000);
-beforeEach(() => context.values.clear());
+beforeEach(() => { context.values.clear(); vi.stubEnv("NODE_ENV", "development"); delete process.env.CLIENTFLOW_CLASSROOM_DEMO; delete process.env.CLIENTFLOW_DEMO_EXPIRES_AT; });
 afterAll(async () => { await db.prisma.$disconnect(); vi.unstubAllEnvs(); });
 describe("developer-only website creation", () => {
-  it("rejects anonymous self-registration and private creation without side effects", async () => {
+  it("rejects forged signup fields and anonymous private creation without side effects", async () => {
     const before = await counts();
-    for (const body of [details, { ...details, isDeveloper: true }, {}]) expect((await signup.POST(req(body))).status).toBe(404);
+    for (const body of [{ ...details, isDeveloper: true }, {}]) expect((await signup.POST(req(body))).status).toBe(400);
     expect((await websites.POST(req(details))).status).toBe(401);
     expect(await counts()).toEqual(before);
   });
@@ -38,7 +38,6 @@ describe("developer-only website creation", () => {
       expect((await websites.POST(req(body))).status).toBe(404);
       expect((await signup.POST(req(body))).status).toBe(404);
     }
-    await expect(domain.createLocalOwnerSignup(details)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(domain.createLocalOwnerWebsite(owner.id, details)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(await counts()).toEqual(before);
     expect(await db.prisma.user.findUniqueOrThrow({ where: { id: owner.id } })).toEqual(owner);
@@ -55,21 +54,60 @@ describe("developer-only website creation", () => {
     const publicSite = await domain.getPublicWebsite(created.business.id);
     expect(publicSite).not.toHaveProperty("billingAddress"); expect(publicSite).not.toHaveProperty("owner_email");
   });
-  it("shows consultation instead of self-creation for anonymous visitors and owners", async () => {
+  it("offers anonymous signup choices while owners retain request-only onboarding", async () => {
     const page = await import("../../apps/web/app/signup/page");
     for (const signedIn of [false, true]) {
       if (signedIn) await auth.startSession(await auth.authenticate("owner@creation.test", password, "owner"));
       const html = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ option: "standard" }) }));
-      expect(html).toContain("Request a website"); expect(html).not.toContain('name="password"'); expect(html).not.toContain('name="website_template"');
+      if (signedIn) {
+        expect(html).not.toContain('name="password"'); expect(html).not.toContain('name="signup_choice"');
+      } else {
+        expect(html).toContain("Tailored website &amp; CRM"); expect(html).toContain('name="password"');
+        expect(html).toContain("$39/month"); expect(html).toContain("$79/month"); expect(html).toContain("$149/month");
+      }
     }
     await auth.startSession(await auth.authenticate("developer@creation.test", password, "developer"));
     await expect(page.default({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT:/businesses/new");
   });
-  it("keeps retired self-creation closed in production and classroom modes", async () => {
-    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("CLIENTFLOW_CLASSROOM_DEMO", "1");
-    vi.stubEnv("CLIENTFLOW_DEMO_EXPIRES_AT", new Date(Date.now() + 86400000).toISOString().replace(/\.\d{3}Z$/, "Z"));
+  it("keeps signup closed in ordinary production and expired classroom modes", async () => {
+    vi.stubEnv("NODE_ENV", "production");
     const before = await counts(); expect((await signup.POST(req(details))).status).toBe(404);
     await expect(domain.createLocalOwnerSignup(details)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    vi.stubEnv("CLIENTFLOW_CLASSROOM_DEMO", "1");
+    vi.stubEnv("CLIENTFLOW_DEMO_EXPIRES_AT", new Date(Date.now() - 86400000).toISOString().replace(/\.\d{3}Z$/, "Z"));
+    expect((await signup.POST(req(details))).status).toBe(404);
     expect(await counts()).toEqual(before);
+  });
+  it("creates the selected template, pending plan, membership, grants and history through signup", async () => {
+    for (const [index, plan] of ["FREE", "PLUS", "PREMIUM"].entries()) {
+      context.values.clear();
+      const response = await signup.POST(req({ ...details, owner_email: `new${index}@signup.test`, website_plan: plan }));
+      expect(response.status).toBe(200);
+      const { redirectTo } = await response.json();
+      const businessId = new URL(redirectTo, "http://localhost").searchParams.get("businessId")!;
+      const business = await db.prisma.business.findUniqueOrThrow({ where: { id: businessId }, include: { employees: true, demoSubscription: true } });
+      expect(business.websiteTemplate).toBe("SALON");
+      expect(business.demoSubscription?.plan).toBe(["STANDARD", "CRM", "MANAGED"][index]);
+      expect(business.employees).toHaveLength(1);
+      expect(business.employees[0].role).toBe("OWNER");
+      expect(await auth.currentUserId()).toBe(business.employees[0].user_id);
+      expect(await db.prisma.demoSubscriptionEvent.count({ where: { businessId } })).toBe(1);
+      expect(await db.prisma.developerBusinessAccess.count({ where: { businessId } })).toBeGreaterThan(0);
+      expect(await db.prisma.workspaceNotification.count({ where: { businessId } })).toBeGreaterThan(0);
+    }
+  });
+  it("does not claim existing accounts or partially create a business when history fails", async () => {
+    const before = await counts();
+    expect((await signup.POST(req({ ...details, owner_email: "owner@creation.test" }))).status).toBe(409);
+    expect(await counts()).toEqual(before);
+    await db.prisma.$executeRawUnsafe(`CREATE FUNCTION reject_signup_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'history unavailable'; END; $$`);
+    await db.prisma.$executeRawUnsafe(`CREATE TRIGGER reject_signup_event BEFORE INSERT ON "DemoSubscriptionEvent" FOR EACH ROW EXECUTE FUNCTION reject_signup_event()`);
+    try {
+      expect((await signup.POST(req({ ...details, owner_email: "rollback@signup.test" }))).status).toBe(500);
+      expect(await counts()).toEqual(before);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`DROP TRIGGER reject_signup_event ON "DemoSubscriptionEvent"`);
+      await db.prisma.$executeRawUnsafe(`DROP FUNCTION reject_signup_event()`);
+    }
   });
 });

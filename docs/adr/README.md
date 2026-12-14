@@ -33,4 +33,4 @@ that supersedes the old one.
 | 0023 | [Expiring hosted classroom CRM demo](0023-hosted-classroom-crm-demo.md) | Accepted |
 | 0024 | [Private main developer and developer account management](0024-main-developer-account-management.md) | Accepted |
 | 0025 | [Developer-only website creation](0025-developer-only-website-creation.md) | Accepted |
-EOF
+| 0026 | [Restore standard signup alongside tailored website requests](0026-restore-demo-signup-options.md) | Accepted |

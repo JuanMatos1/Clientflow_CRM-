@@ -13,7 +13,7 @@ websites. A fictional business's public preview does not expose that project.
 
 - `packages/auth/src/`: shared runtime demo policy, authentication and sessions.
 - `packages/domain/src/local-test-accounts.ts`: existing synthetic fixtures.
-- `packages/domain/src/owner-signup.ts`: retired self-creation guards and request-page availability.
+- `packages/domain/src/owner-signup.ts`: anonymous demo signup and retired owner creation guards.
 - `apps/web/app/login/`, `apps/web/app/signup/`, and the app layout: entry UI.
 - `infra/application.bicep`: dedicated student app configuration.
 - `.github/workflows/ci.yml`: classroom entry smoke verification.
@@ -41,10 +41,12 @@ The hosted app displays a shared classroom notice instructing visitors to use
 fictional data and explaining shared test-account access. The existing public
 business preview remains a secondary page, not the classroom entry URL.
 
-The website-request link opens consultation without creating an owner or business.
-Only developers provision websites and owner activation, under
-[developer-only creation](../businesses/developer-only-website-creation.md).
-Standard signup and owner self-creation APIs remain closed in classroom mode.
+The signup link opens standard subscription/template signup and tailored
+consultation under [signup restoration](../businesses/signup-options-restoration.md)
+and ADR-0026. Standard signup requires fictional .test account and business
+emails and creates a pending simulated subscription. Consultation creates no
+account or business. Existing owners continue to request additional websites
+from developers; owner self-creation APIs remain closed.
 
 Invalid or expired configured hosted mode rejects authentication, sessions,
 signup, and private CRM access for fixed and existing owner users. New hosted
@@ -65,7 +67,7 @@ activation for review. Existing local data and credentials are never copied.
 | Correct test developer credentials | Create/reuse synthetic fixtures and open the developer dashboard |
 | Correct test owner credentials | Open the authorized owner workspace and examples |
 | Production without the explicit flag | Hide test controls and reject fixed test identities |
-| Any standard self-signup POST | 404 without creating an owner or business |
+| Valid fictional anonymous signup in active classroom mode | Create owner and business atomically, then open simulated checkout |
 | Website consultation request | Request-only workflow; developers create websites |
 | Wrong account type or foreign business ID | Reject login or return 404 without granting a role |
 | Classroom expiry reached, existing regular session | Reject private access and require sign-in; no further demo login |
@@ -75,13 +77,13 @@ activation for review. Existing local data and credentials are never copied.
 
 Run pnpm test, pnpm typecheck, pnpm build, provisioning validation, and both
 Bicep builds. Tests exercise actual password/session behavior, fixture gating,
-role and business boundaries, self-creation rejection, and the invalid/expired time
+role and business boundaries, fictional signup, owner creation rejection, and the invalid/expired time
 boundaries. Ordinary production rejection remains covered.
 
 On Azure, follow the signed-out root to `/login`, compare it with the requested
 layout, sign in as both roles using displayed test controls, and verify the
 developer dashboard, owner workspace, example websites, and one synthetic CRM
-write/read. Check the shared notice and developer-only creation rules. Confirm database/blob/
+write/read. Check the shared notice and demo signup exception. Confirm database/blob/
 queue health, unchanged original expiry, and active scheduled cleanup.
 
 ## Constraints & decisions

@@ -135,14 +135,15 @@ describe.sequential("private main developer and expiring classroom", () => {
     expect(ticket!.expires.getTime()).toBeLessThanOrEqual(Date.parse(process.env.CLIENTFLOW_DEMO_EXPIRES_AT));
     expect(context.cookie.secure).toBe(true);
   });
-  it("rejects hosted self-signup and expires nonfixture sessions too", async () => {
+  it("permits fictional classroom signup and expires nonfixture sessions too", async () => {
     const signup = await import("../../apps/web/app/api/auth/signup/route");
     const details = { name: "Classroom studio", description: "Fictional signup", business_type: "SALON", first_name: "Casey", last_name: "Demo", owner_email: "casey@classroom.test", email: "hello@classroom.test", phone_number: "2125550199", password, password_confirmation: password, website_plan: "FREE", billing_street: "1 Example St", billing_city: "Example", billing_state: "NY", billing_zip: "10001" };
     const before = await db.prisma.user.count();
-    expect((await signup.POST(req({ ...details, owner_email: "real@example.com" }, "auth/signup"))).status).toBe(404);
+    context.values.clear();
+    expect((await signup.POST(req({ ...details, owner_email: "real@example.com" }, "auth/signup"))).status).toBe(400);
     expect(await db.prisma.user.count()).toBe(before);
-    expect((await signup.POST(req(details, "auth/signup"))).status).toBe(404);
-    expect(await db.prisma.user.count()).toBe(before);
+    expect((await signup.POST(req(details, "auth/signup"))).status).toBe(200);
+    expect(await db.prisma.user.count()).toBe(before + 1);
     expect(await auth.currentUserId()).toBeTruthy();
     await auth.startSession(await auth.authenticate("ordinary@private.test", password, "developer"));
     expect(await auth.currentUserId()).toBe(ordinaryId);
